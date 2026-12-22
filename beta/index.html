@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Santa Clara | Beta individual</title>
+<script src="./config.js"></script>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f4f6f8;color:#202733;font:15px/1.5 system-ui,Arial}
+header{background:#171717;color:#fff;border-bottom:4px solid #f5b719;padding:16px 20px}
+main{max-width:760px;margin:24px auto;padding:0 16px}
+section{background:#fff;border:1px solid #e4e8ed;border-radius:12px;padding:20px;margin-bottom:16px}
+h1,h2{font-size:18px;margin:0 0 12px}label{display:block;font-size:13px;font-weight:700;margin:0 0 12px}
+input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid #b9c2cd;border-radius:8px;font:inherit}
+button{border:0;border-radius:8px;background:#f5b719;color:#111;font:inherit;font-weight:700;padding:11px 16px;cursor:pointer}
+button.alt{background:#fff;border:1px solid #b9c2cd}button:disabled{opacity:.6}
+#msg{white-space:pre-wrap;padding:12px;border-radius:8px;background:#e9edf1}#msg.ok{background:#edf8f1;color:#1c5a38}#msg.bad{background:#fff0ef;color:#8d2f2b}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e4e8ed}
+</style>
+</head>
+<body>
+<header><b>TOTAL</b> · Portal Santa Clara · Beta con datos ficticios</header>
+<main>
+<div id="msg" role="status">Ingrese con su identificador y contraseña.</div><br>
+<section id="v-login"><h1>Ingresar</h1><form id="login">
+<label>Identificador<input id="alias" required maxlength="40" placeholder="SC-00125" autocapitalize="characters" autocomplete="username"></label>
+<label>Contraseña<input id="password" type="password" required autocomplete="current-password"></label>
+<button>Ingresar</button></form></section>
+<div id="v-app" hidden>
+<section class="row"><span>Trabajador: <b id="who"></b></span><button class="alt" id="logout" type="button">Cerrar sesión</button></section>
+<section><h2>Registrar operación</h2><form id="capture">
+<label>Cliente<input id="client" required maxlength="160" placeholder="Cliente ficticio"></label>
+<label>RUC / DNI (opcional)<input id="ruc" inputmode="numeric" pattern="[0-9]{8}|[0-9]{11}" title="8 u 11 dígitos" maxlength="11"></label>
+<label>Código de cotización (opcional)<input id="quote" maxlength="60"></label>
+<button>Registrar</button></form></section>
+<section><div class="row"><h2>Mis operaciones</h2><button class="alt" id="refresh" type="button">Actualizar</button></div>
+<div class="scroll"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Cotización</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" hidden>No hay operaciones.</p></section>
+</div>
+</main>
+<script>
+const cfg=window.BETA_CONFIG||{},$=id=>document.getElementById(id);
+let token=null,userId=null;  // la sesión vive solo en memoria
+let pending=null;            // UUID de un envío sin confirmar
+const NET='No se recibió respuesta del servidor.';
+function show(text,kind=''){$('msg').textContent=text;$('msg').className=kind}
+async function api(path,method='GET',body){
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),25000);
+  const headers={apikey:cfg.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
+  if(token)headers.Authorization='Bearer '+token;
+  try{const r=await fetch(cfg.SUPABASE_URL+path,{method,headers,body:body&&JSON.stringify(body),signal:abort.signal});
+    return {status:r.status,ok:r.ok,data:await r.json().catch(()=>null)}}
+  finally{clearTimeout(timer)}
+}
+function leave(text,kind){token=null;$('who').textContent='';$('rows').replaceChildren();$('v-app').hidden=true;$('v-login').hidden=false;show(text,kind)}
+async function run(button,action){
+  if(button.disabled)return;button.disabled=true;
+  try{await action()}catch(e){show(NET+' Intente nuevamente.','bad')}finally{button.disabled=false}
+}
+async function load(){
+  const r=await api('/rest/v1/operations?select=record_id,created_at,client_name,quote_code,status&order=created_at.desc&limit=100');
+  if(r.status===401){leave('Su sesión venció. Ingrese nuevamente.','bad');return false}
+  if(!r.ok){show('No se pudieron consultar sus operaciones.','bad');return false}
+  $('rows').replaceChildren(...r.data.map(o=>{const tr=document.createElement('tr');
+    for(const v of [o.record_id,new Date(o.created_at).toLocaleString('es-PE',{timeZone:'America/Lima'}),o.client_name,o.quote_code||'–',o.status]){const td=document.createElement('td');td.textContent=v;tr.append(td)}
+    return tr}));
+  $('empty').hidden=r.data.length>0;return true;
+}
+$('login').addEventListener('submit',e=>{e.preventDefault();run(e.target.querySelector('button'),async()=>{
+  const alias=$('alias').value.trim().toLowerCase(),password=$('password').value;$('password').value='';token=null;
+  if(!/^[a-z0-9_-]{3,40}$/.test(alias))return show('El identificador no es válido.','bad');
+  show('Ingresando…');
+  const r=await api('/auth/v1/token?grant_type=password','POST',{email:alias+'@'+cfg.ALIAS_DOMAIN,password});
+  if(!r.ok)return show(r.status===429?'Demasiados intentos. Espere unos minutos.':r.status>=500?NET:'Identificador o contraseña incorrectos.','bad');
+  token=r.data.access_token;if(userId!==r.data.user.id){pending=null;userId=r.data.user.id}
+  const me=await api('/rest/v1/rpc/current_app_name_id','POST',{});
+  if(!me.ok||!me.data)return leave('Su cuenta no tiene un trabajador activo asignado.','bad');
+  $('who').textContent=me.data;$('v-login').hidden=true;$('v-app').hidden=false;
+  if(await load())show('Sesión iniciada.','ok');
+})});
+$('capture').addEventListener('submit',e=>{e.preventDefault();run(e.target.querySelector('button'),async()=>{
+  const data={p_client_name:$('client').value.trim(),p_client_ruc:$('ruc').value.trim(),p_quote_code:$('quote').value.trim()},signature=JSON.stringify(data);
+  if(!pending||pending.signature!==signature)pending={id:crypto.randomUUID(),signature};
+  const retry=NET+'\nVuelva a registrar sin cambiar los datos ni recargar la página. No se duplicará.';
+  show('Registrando…');let r;
+  try{r=await api('/rest/v1/rpc/registrar_mi_operacion','POST',{p_request_id:pending.id,...data})}catch(err){return show(retry,'bad')}
+  if(r.ok&&r.data){pending=null;e.target.reset();if(await load())show((r.data.replayed?'Operación ya registrada; no se duplicó.':'Operación registrada.')+'\nCódigo: '+r.data.record_id,'ok');return}
+  if(r.status===401)return leave('Su sesión venció. Ingrese nuevamente y vuelva a registrar.','bad');
+  show(r.status>=500||r.ok?retry:r.data?.message||'No se pudo registrar.','bad');
+})});
+$('refresh').addEventListener('click',e=>run(e.target,async()=>{if(await load())show('Lista actualizada.','ok')}));
+$('logout').addEventListener('click',e=>run(e.target,async()=>{
+  try{await api('/auth/v1/logout?scope=local','POST')}catch(err){}
+  pending=null;$('capture').reset();leave('Sesión cerrada.');
+}));
+</script>
+</body>
+</html>
