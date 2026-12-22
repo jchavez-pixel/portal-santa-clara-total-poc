@@ -32,7 +32,7 @@ button{border:0;border-radius:9px;background:var(--y);color:#111;font-weight:900
 <div class="actions" style="margin:0 0 18px"><span class="pill">Empresa: Almacenes Santa Clara</span><button type="button" class="secondary" id="check">Comprobar conexión</button></div>
 <form id="capture">
 <div class="grid">
-<div class="field wide"><label for="key">Clave compartida de Santa Clara</label><input id="key" type="password" autocomplete="off" required placeholder="Clave entregada por la empresa"></div>
+<div class="field wide"><label for="key">Clave compartida de Santa Clara</label><input id="key" type="password" autocomplete="new-password" required placeholder="Clave entregada por la empresa"></div>
 <div class="field"><label for="name_id">Identificador del trabajador (name_id)</label><input id="name_id" required maxlength="40" placeholder="SC-00125" autocapitalize="characters"></div>
 <div class="field"><label for="quote">Código de cotización (opcional)</label><input id="quote" maxlength="60" placeholder="TSF-ISUZU-..."></div>
 <div class="field wide"><label for="client">Cliente / razón social</label><input id="client" required maxlength="160" placeholder="Cliente ficticio para la prueba"></div>
@@ -52,7 +52,7 @@ function headers(){return {'Content-Type':'application/json','apikey':cfg.SUPABA
 document.getElementById('check').addEventListener('click',async()=>{
   if(!cfg.EDGE_FUNCTION_URL||cfg.EDGE_FUNCTION_URL.includes('TU_PROJECT_REF'))return show('Configura primero github-pages/config.js con la URL y la clave pública de tu proyecto.','bad');
   show('Comprobando API y base de datos…');
-  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'GET',headers:headers()});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Respuesta no válida');show('CONEXIÓN CORRECTA\\nGitHub Pages → HTTPS → Edge Function → PostgreSQL\\nBase de datos: conectada.','ok')}
+  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'GET',headers:headers()});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Respuesta no válida');show('CONEXIÓN CORRECTA\nGitHub Pages → HTTPS → Edge Function → PostgreSQL\nBase de datos: conectada.','ok')}
   catch(e){show('No se pudo conectar: '+e.message,'bad')}
 });
 document.getElementById('capture').addEventListener('submit',async e=>{
@@ -60,7 +60,7 @@ document.getElementById('capture').addEventListener('submit',async e=>{
   if(!cfg.EDGE_FUNCTION_URL||cfg.EDGE_FUNCTION_URL.includes('TU_PROJECT_REF'))return show('Configura primero github-pages/config.js.','bad');
   const btn=document.getElementById('send');btn.disabled=true;btn.textContent='Enviando…';show('Enviando al servidor seguro…');
   const payload={shared_key:document.getElementById('key').value,name_id:document.getElementById('name_id').value.trim().toUpperCase(),quote_code:document.getElementById('quote').value.trim(),client_name:document.getElementById('client').value.trim(),client_ruc:document.getElementById('ruc').value.trim(),payload:{source:'github-pages-poc',test:true}};
-  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'POST',headers:headers(),body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'No se pudo registrar');show('REGISTRO GUARDADO EN POSTGRESQL\\nCódigo: '+d.record_id+'\\nFecha servidor: '+d.created_at,'ok');document.getElementById('key').value='';document.getElementById('client').value='';document.getElementById('ruc').value='';}
+  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'POST',headers:headers(),body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'No se pudo registrar');show('REGISTRO GUARDADO EN POSTGRESQL\nCódigo: '+d.record_id+'\nFecha servidor: '+d.created_at,'ok');document.getElementById('key').value='';document.getElementById('client').value='';document.getElementById('ruc').value='';}
   catch(e){show('Error de registro: '+e.message,'bad')}
   finally{btn.disabled=false;btn.textContent='Enviar operación de prueba →'}
 });
