@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa Clara | Registro de operaciones</title>
+<script src="./config.js"></script>
+<style>
+:root{--y:#f5b719;--ink:#171717;--muted:#687385;--line:#e4e8ed;--bg:#f4f6f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#202733;font:15px/1.5 Inter,system-ui,Arial}
+header{background:var(--ink);color:#fff;border-bottom:4px solid var(--y);padding:17px max(20px,calc((100% - 980px)/2));display:flex;align-items:center;gap:15px}
+.logo{width:42px;height:42px;border:2px solid var(--y);border-radius:50%;display:grid;place-items:center;color:var(--y);font-size:23px;font-weight:900}
+.brand b{display:block;font-size:19px}.brand small{color:#c4c8ce;letter-spacing:.1em;font-size:9px;font-weight:800}
+main{width:min(100% - 32px,760px);margin:34px auto}
+.card{background:white;border:1px solid var(--line);border-radius:17px;padding:25px;box-shadow:0 10px 30px #1620330a}
+.eyebrow{font-size:10px;letter-spacing:.14em;color:#9a7100;font-weight:900}
+h1{font-size:26px;letter-spacing:-.04em;margin:5px 0}p{color:var(--muted);font-size:13px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px}.wide{grid-column:1/-1}
+label{font-size:11px;font-weight:800;color:#4a5565}input{width:100%;padding:12px;border:1px solid #dce2e8;border-radius:9px;font:inherit;font-size:13px;outline:none}input:focus{border-color:#d9a20b;box-shadow:0 0 0 3px #f5b71924}
+button{border:0;border-radius:9px;background:var(--y);color:#111;font-weight:900;padding:13px 17px;cursor:pointer}
+.actions{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap}.secondary{background:#fff;border:1px solid var(--line)}
+.status{margin-top:16px;padding:12px;border-radius:9px;background:#f2f4f6;color:#536072;font-size:12px;white-space:pre-wrap}.ok{background:#edf8f1;color:#226b43}.bad{background:#fff0ef;color:#9a3430}
+.note{font-size:11px;color:#7b8492;margin-top:16px}.pill{display:inline-block;border:1px solid #ecd27f;background:#fff8e4;border-radius:30px;padding:4px 9px;font-size:10px;font-weight:800}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:18px}header{padding:14px 18px}}
+</style>
+</head>
+<body>
+<header><div class="logo">T</div><div class="brand"><b>TOTAL</b><small>GRUPO PROGRESO · CANAL SANTA CLARA</small></div></header>
+<main><section class="card">
+<span class="eyebrow">PRUEBA REAL DE CONECTIVIDAD</span>
+<h1>Registro de operación</h1>
+<p>Este formulario estático se publica en GitHub Pages. Al enviar, la operación viaja por HTTPS a una función segura y se guarda en PostgreSQL.</p>
+<div class="actions" style="margin:0 0 18px"><span class="pill">Empresa: Almacenes Santa Clara</span><button type="button" class="secondary" id="check">Comprobar conexión</button></div>
+<form id="capture">
+<div class="grid">
+<div class="field wide"><label for="key">Clave compartida de Santa Clara</label><input id="key" type="password" autocomplete="off" required placeholder="Clave entregada por la empresa"></div>
+<div class="field"><label for="name_id">Identificador del trabajador (name_id)</label><input id="name_id" required maxlength="40" placeholder="SC-00125" autocapitalize="characters"></div>
+<div class="field"><label for="quote">Código de cotización (opcional)</label><input id="quote" maxlength="60" placeholder="TSF-ISUZU-..."></div>
+<div class="field wide"><label for="client">Cliente / razón social</label><input id="client" required maxlength="160" placeholder="Cliente ficticio para la prueba"></div>
+<div class="field"><label for="ruc">RUC / DNI (opcional)</label><input id="ruc" inputmode="numeric" maxlength="11" placeholder="Solo números"></div>
+<div class="field"><label for="status">Prueba</label><input id="status" value="Registro de conectividad" readonly></div>
+</div>
+<div class="actions"><button id="send" type="submit">Enviar operación de prueba →</button></div>
+</form>
+<div id="result" class="status">Esperando comprobación de conexión.</div>
+<div class="note">No se guardan registros en localStorage. La clave compartida solo se envía por HTTPS a la función y no queda escrita en el repositorio.</div>
+</section></main>
+<script>
+const cfg=window.POC_CONFIG||{};
+const result=document.getElementById('result');
+function show(msg,kind=''){result.textContent=msg;result.className='status '+kind}
+function headers(){return {'Content-Type':'application/json','apikey':cfg.SUPABASE_ANON_KEY,'Authorization':'Bearer '+cfg.SUPABASE_ANON_KEY}}
+document.getElementById('check').addEventListener('click',async()=>{
+  if(!cfg.EDGE_FUNCTION_URL||cfg.EDGE_FUNCTION_URL.includes('TU_PROJECT_REF'))return show('Configura primero github-pages/config.js con la URL y la clave pública de tu proyecto.','bad');
+  show('Comprobando API y base de datos…');
+  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'GET',headers:headers()});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Respuesta no válida');show('CONEXIÓN CORRECTA\\nGitHub Pages → HTTPS → Edge Function → PostgreSQL\\nBase de datos: conectada.','ok')}
+  catch(e){show('No se pudo conectar: '+e.message,'bad')}
+});
+document.getElementById('capture').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!cfg.EDGE_FUNCTION_URL||cfg.EDGE_FUNCTION_URL.includes('TU_PROJECT_REF'))return show('Configura primero github-pages/config.js.','bad');
+  const btn=document.getElementById('send');btn.disabled=true;btn.textContent='Enviando…';show('Enviando al servidor seguro…');
+  const payload={shared_key:document.getElementById('key').value,name_id:document.getElementById('name_id').value.trim().toUpperCase(),quote_code:document.getElementById('quote').value.trim(),client_name:document.getElementById('client').value.trim(),client_ruc:document.getElementById('ruc').value.trim(),payload:{source:'github-pages-poc',test:true}};
+  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'POST',headers:headers(),body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'No se pudo registrar');show('REGISTRO GUARDADO EN POSTGRESQL\\nCódigo: '+d.record_id+'\\nFecha servidor: '+d.created_at,'ok');document.getElementById('key').value='';document.getElementById('client').value='';document.getElementById('ruc').value='';}
+  catch(e){show('Error de registro: '+e.message,'bad')}
+  finally{btn.disabled=false;btn.textContent='Enviar operación de prueba →'}
+});
+</script>
+</body></html>
