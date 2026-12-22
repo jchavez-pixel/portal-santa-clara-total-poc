@@ -55,14 +55,39 @@ document.getElementById('check').addEventListener('click',async()=>{
   try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'GET',headers:headers()});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Respuesta no válida');show('CONEXIÓN CORRECTA\nGitHub Pages → HTTPS → Edge Function → PostgreSQL\nBase de datos: conectada.','ok')}
   catch(e){show('No se pudo conectar: '+e.message,'bad')}
 });
+// Identificador único de la solicitud. Se conserva solo en memoria mientras
+// el resultado sea incierto, para que un reintento no cree otra operación.
+let pending=null;
+let uncertain=false;
+function requestIdFor(signature){if(!pending||pending.signature!==signature)pending={id:crypto.randomUUID(),signature};return pending.id}
+window.addEventListener('beforeunload',e=>{if(uncertain)e.preventDefault()});
 document.getElementById('capture').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!cfg.EDGE_FUNCTION_URL||cfg.EDGE_FUNCTION_URL.includes('TU_PROJECT_REF'))return show('Configura primero github-pages/config.js.','bad');
-  const btn=document.getElementById('send');btn.disabled=true;btn.textContent='Enviando…';show('Enviando al servidor seguro…');
-  const payload={shared_key:document.getElementById('key').value,name_id:document.getElementById('name_id').value.trim().toUpperCase(),quote_code:document.getElementById('quote').value.trim(),client_name:document.getElementById('client').value.trim(),client_ruc:document.getElementById('ruc').value.trim(),payload:{source:'github-pages-poc',test:true}};
-  try{const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'POST',headers:headers(),body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'No se pudo registrar');show('REGISTRO GUARDADO EN POSTGRESQL\nCódigo: '+d.record_id+'\nFecha servidor: '+d.created_at,'ok');document.getElementById('key').value='';document.getElementById('client').value='';document.getElementById('ruc').value='';}
-  catch(e){show('Error de registro: '+e.message,'bad')}
-  finally{btn.disabled=false;btn.textContent='Enviar operación de prueba →'}
+  const btn=document.getElementById('send');if(btn.disabled)return;
+  btn.disabled=true;btn.textContent='Enviando…';show('Enviando al servidor seguro…');
+  const data={name_id:document.getElementById('name_id').value.trim().toUpperCase(),quote_code:document.getElementById('quote').value.trim(),client_name:document.getElementById('client').value.trim(),client_ruc:document.getElementById('ruc').value.trim()};
+  const payload={request_id:requestIdFor(JSON.stringify(data)),shared_key:document.getElementById('key').value,...data};
+  const abort=new AbortController();const timer=setTimeout(()=>abort.abort(),25000);
+  try{
+    const r=await fetch(cfg.EDGE_FUNCTION_URL,{method:'POST',headers:headers(),body:JSON.stringify(payload),signal:abort.signal});
+    const d=await r.json();
+    if(r.ok&&d.ok){
+      pending=null;uncertain=false;
+      show((d.replayed?'OPERACIÓN YA REGISTRADA. NO SE DUPLICÓ':'REGISTRO GUARDADO EN POSTGRESQL')+'\nCódigo: '+d.record_id+'\nFecha servidor: '+d.created_at,'ok');
+      document.getElementById('key').value='';document.getElementById('client').value='';document.getElementById('ruc').value='';
+    }else if(r.status>=500){
+      uncertain=true;show('No se confirmó el registro: '+(d.message||'error del servidor')+'\nVuelva a enviar sin cambiar los datos ni recargar la página. No se duplicará.','bad');
+    }else if(r.status===429){
+      const minutes=Math.max(1,Math.ceil((d.retry_after||60)/60));
+      show('Error de registro: '+d.message+'\nPodrá reintentar en '+minutes+' min.','bad');
+    }else{
+      if(r.status===409){pending=null;uncertain=false}
+      show('Error de registro: '+(d.message||'No se pudo registrar'),'bad');
+    }
+  }catch(err){
+    uncertain=true;show('No se recibió respuesta del servidor.\nVuelva a enviar sin cambiar los datos ni recargar la página. No se duplicará.','bad');
+  }finally{clearTimeout(timer);btn.disabled=false;btn.textContent='Enviar operación de prueba →'}
 });
 </script>
 </body></html>
