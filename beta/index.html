@@ -17,7 +17,8 @@ button{border:0;border-radius:8px;background:#f5b719;color:#111;font:inherit;fon
 button.alt{background:#fff;border:1px solid #b9c2cd}button:disabled{opacity:.6}
 #msg{white-space:pre-wrap;padding:12px;border-radius:8px;background:#e9edf1}#msg.ok{background:#edf8f1;color:#1c5a38}#msg.bad{background:#fff0ef;color:#8d2f2b}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e4e8ed}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e4e8ed;vertical-align:top}
+td button{padding:6px 10px;font-size:13px}.doc{margin-bottom:8px}.doc a{color:#202733;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -36,37 +37,87 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <label>Código de cotización (opcional)<input id="quote" maxlength="60"></label>
 <button>Registrar</button></form></section>
 <section><div class="row"><h2>Mis operaciones</h2><button class="alt" id="refresh" type="button">Actualizar</button></div>
-<div class="scroll"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Cotización</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" hidden>No hay operaciones.</p></section>
+<div class="scroll"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Cotización</th><th>Estado</th><th>Documentos PDF</th></tr></thead><tbody id="rows"></tbody></table></div><input id="pdf" type="file" accept="application/pdf,.pdf" hidden><p id="empty" hidden>No hay operaciones.</p></section>
 </div>
 </main>
 <script>
 const cfg=window.BETA_CONFIG||{},$=id=>document.getElementById(id);
 let token=null,userId=null;  // la sesión vive solo en memoria
 let pending=null;            // UUID de un envío sin confirmar
+const BUCKET='santa-clara-pdf-beta',MAX_PDF=10485760;
+const DOC={pendiente:'Pendiente de archivar',archivado:'Archivado',error:'Error de transferencia'};
+let target=null,docIds={};    // operación elegida y UUID de cargas sin confirmar
 const NET='No se recibió respuesta del servidor.';
 function show(text,kind=''){$('msg').textContent=text;$('msg').className=kind}
-async function api(path,method='GET',body){
-  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),25000);
-  const headers={apikey:cfg.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
+async function api(path,method='GET',body,file){
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),file?180000:25000);
+  const headers={apikey:cfg.SUPABASE_PUBLISHABLE_KEY,'Content-Type':file?'application/pdf':'application/json'};
   if(token)headers.Authorization='Bearer '+token;
-  try{const r=await fetch(cfg.SUPABASE_URL+path,{method,headers,body:body&&JSON.stringify(body),signal:abort.signal});
+  try{const r=await fetch(cfg.SUPABASE_URL+path,{method,headers,body:file||(body&&JSON.stringify(body)),signal:abort.signal});
     return {status:r.status,ok:r.ok,data:await r.json().catch(()=>null)}}
   finally{clearTimeout(timer)}
 }
-function leave(text,kind){token=null;$('who').textContent='';$('rows').replaceChildren();$('v-app').hidden=true;$('v-login').hidden=false;show(text,kind)}
+function leave(text,kind){token=null;target=null;$('who').textContent='';$('rows').replaceChildren();$('v-app').hidden=true;$('v-login').hidden=false;show(text,kind)}
 async function run(button,action){
   if(button.disabled)return;button.disabled=true;
   try{await action()}catch(e){show(NET+' Intente nuevamente.','bad')}finally{button.disabled=false}
 }
 async function load(){
-  const r=await api('/rest/v1/operations?select=record_id,created_at,client_name,quote_code,status&order=created_at.desc&limit=100');
+  const r=await api('/rest/v1/operations?select=id,company_id,name_id,record_id,created_at,client_name,quote_code,status&order=created_at.desc&limit=100');
   if(r.status===401){leave('Su sesión venció. Ingrese nuevamente.','bad');return false}
   if(!r.ok){show('No se pudieron consultar sus operaciones.','bad');return false}
+  const d=await api('/rest/v1/documents_beta?select=id,operation_id,original_name,object_path,sha256,transfer_status&order=uploaded_at.desc');
+  const docs=d.ok?d.data:null;
   $('rows').replaceChildren(...r.data.map(o=>{const tr=document.createElement('tr');
     for(const v of [o.record_id,new Date(o.created_at).toLocaleString('es-PE',{timeZone:'America/Lima'}),o.client_name,o.quote_code||'–',o.status]){const td=document.createElement('td');td.textContent=v;tr.append(td)}
-    return tr}));
+    tr.append(docCell(o,docs));return tr}));
   $('empty').hidden=r.data.length>0;return true;
 }
+function docCell(o,docs){
+  const td=document.createElement('td');
+  if(!docs){td.textContent='No disponible';return td}
+  const mine=docs.filter(d=>d.operation_id===o.id);
+  for(const d of mine){
+    const div=document.createElement('div'),link=document.createElement('a'),state=document.createElement('div');
+    div.className='doc';link.href='#';link.textContent=d.original_name;state.textContent=DOC[d.transfer_status]||d.transfer_status;
+    link.addEventListener('click',e=>{e.preventDefault();download(d).catch(()=>show(NET+' Intente nuevamente.','bad'))});
+    div.append(link,state);td.append(div);
+  }
+  const b=document.createElement('button');b.type='button';b.className='alt';b.textContent='Adjuntar PDF';
+  b.addEventListener('click',()=>{target={o,b,hashes:mine.map(d=>d.sha256)};$('pdf').value='';$('pdf').click()});
+  td.append(b);return td;
+}
+async function download(d){
+  show('Descargando documento…');
+  const r=await fetch(cfg.SUPABASE_URL+'/storage/v1/object/authenticated/'+BUCKET+'/'+d.object_path,{headers:{apikey:cfg.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token}});
+  if(!r.ok)return show('No se pudo descargar el documento. Si la sesión venció, ingrese nuevamente.','bad');
+  const a=document.createElement('a'),url=URL.createObjectURL(await r.blob());
+  a.href=url;a.download=d.original_name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);show('Documento descargado.','ok');
+}
+$('pdf').addEventListener('change',()=>{
+  const file=$('pdf').files[0],t=target;if(!file||!t)return;
+  run(t.b,async()=>{
+    const o=t.o,name=file.name.slice(-255);
+    if(!file.size||file.size>MAX_PDF)return show('El PDF debe pesar como máximo 10 MB.','bad');
+    const bytes=await file.arrayBuffer();
+    if(new TextDecoder('latin1').decode(bytes.slice(0,5))!=='%PDF-')return show('El archivo no es un PDF válido.','bad');
+    const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    if(t.hashes.includes(sha))return show('Ese PDF ya está adjunto a esta operación.','bad');
+    const key=o.id+sha,id=docIds[key]||(docIds[key]=crypto.randomUUID());
+    const retry='No se confirmó la carga. Vuelva a adjuntar el mismo PDF sin recargar la página. No se duplicará.';
+    show('Subiendo '+name+'…');
+    try{
+      const up=await api('/storage/v1/object/'+BUCKET+'/'+[o.company_id,o.name_id,o.id,id].join('/')+'.pdf','POST',null,new Blob([bytes],{type:'application/pdf'}));
+      const exists=up.status===409||String(up.data?.statusCode)==='409';
+      if(!up.ok&&!exists)return show(up.status>=500?retry:'No se pudo subir el PDF. Si la sesión venció, ingrese nuevamente.','bad');
+      const reg=await api('/rest/v1/documents_beta','POST',{id,operation_id:o.id,original_name:name,size_bytes:file.size,sha256:sha});
+      if(reg.status===401)return leave('Su sesión venció antes de confirmar la carga. Ingrese y vuelva a adjuntar el mismo PDF.','bad');
+      if(!reg.ok&&reg.status!==409)return show(retry,'bad');
+    }catch(err){return show(retry,'bad')}
+    delete docIds[key];
+    if(await load())show('PDF adjuntado: '+name+'\nEstado: '+DOC.pendiente,'ok');
+  });
+});
 $('login').addEventListener('submit',e=>{e.preventDefault();run(e.target.querySelector('button'),async()=>{
   const alias=$('alias').value.trim().toLowerCase(),password=$('password').value;$('password').value='';token=null;
   if(!/^[a-z0-9_-]{3,40}$/.test(alias))return show('El identificador no es válido.','bad');
