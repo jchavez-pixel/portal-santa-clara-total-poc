@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://jlcwxjstxpzrhjgokfwj.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Santa Clara – Prueba del puente</title>
+<script src="../supervisor-beta/config.js"></script>
+<style>body{font:15px system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#1b2430}
+label{display:block;margin:.6rem 0 .2rem;font-weight:600}input{width:100%;padding:.5rem;box-sizing:border-box}
+button{margin:.8rem .5rem 0 0;padding:.55rem 1rem}pre{background:#f3f5f7;padding:.8rem;overflow:auto;border-radius:6px}
+.ok{color:#116a3b}.err{color:#a3262a}</style></head><body>
+<h1>Prueba del puente</h1>
+<p>Envía un <code>system.ping</code> a Supabase. Un proceso en AWS lo consulta por HTTPS saliente, lo valida y responde. No crea operaciones.</p>
+<label for="e">Identificador</label><input id="e" value="supervisor-sc" autocomplete="off">
+<label for="p">Contraseña (no se guarda)</label><input id="p" type="password" autocomplete="current-password">
+<button id="login">Iniciar sesión</button><button id="ping" disabled>Enviar ping</button><button id="out" disabled>Cerrar sesión</button>
+<pre id="log" aria-live="polite">Sin actividad.</pre>
+<script>
+"use strict";
+var BASE = "https://jlcwxjstxpzrhjgokfwj.supabase.co", token = null, uid = null;
+var $ = function (id) { return document.getElementById(id); };
+function log(msg, cls) { var l = $("log"); if (l.textContent === "Sin actividad.") { l.textContent = ""; }
+  var s = document.createElement("span"); s.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n"; if (cls) { s.className = cls; } l.appendChild(s); }
+function api(method, path, body, prefer) {
+  var h = { "apikey": (window.SUPERVISOR_CONFIG || {}).SUPABASE_PUBLISHABLE_KEY || "", "Content-Type": "application/json" };
+  if (token) { h["Authorization"] = "Bearer " + token; } if (prefer) { h["Prefer"] = prefer; }
+  return fetch(BASE + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, credentials: "omit", cache: "no-store" })
+    .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; } return { status: r.status, body: j }; }); });
+}
+function uuid() { return crypto.randomUUID(); }
+$("login").onclick = function () {
+  api("POST", "/auth/v1/token?grant_type=password", { email: $("e").value.trim().toLowerCase() + "@accesos.totalsf.com.pe", password: $("p").value }).then(function (r) {
+    $("p").value = "";
+    if (r.status !== 200) { log("No se pudo iniciar sesión (HTTP " + r.status + ")", "err"); return; }
+    token = r.body.access_token; uid = r.body.user.id; $("ping").disabled = false; $("out").disabled = false; log("Sesión iniciada.", "ok");
+  }).catch(function () { log("Sin conexión con Supabase.", "err"); });
+};
+$("ping").onclick = function () {
+  var nonce = uuid().slice(0, 12); log("1. Enviando ping a Supabase…");
+  api("POST", "/rest/v1/bridge_commands", { idempotency_key: uuid(), command_type: "system.ping", payload: { nonce: nonce } }, "return=representation").then(function (r) {
+    if (r.status !== 201) { log("No se pudo enviar (HTTP " + r.status + ")", "err"); return; }
+    var id = r.body[0].id; log("2. Supabase lo recibió. Esperando a AWS…"); poll(id, nonce, Date.now(), "");
+  }).catch(function () { log("Sin conexión con Supabase.", "err"); });
+};
+function poll(id, nonce, t0, last) {
+  if (Date.now() - t0 > 90000) { log("Sin respuesta en 90 s: el proceso de AWS no está procesando.", "err"); return; }
+  api("GET", "/rest/v1/bridge_commands?id=eq." + encodeURIComponent(id) + "&select=status,attempts,result,error_code,error_message").then(function (r) {
+    var c = r.status === 200 && r.body && r.body[0];
+    if (c && c.status !== last) { log("Estado: " + c.status); last = c.status; }
+    if (c && c.status === "done") { var x = c.result || {};
+      log("3. AWS respondió: rol=" + x.role + ", empresa=" + x.company + ", hora=" + x.server_time + ", nonce " + (x.nonce === nonce ? "coincide" : "NO coincide"), x.nonce === nonce ? "ok" : "err"); return; }
+    if (c && (c.status === "rejected" || c.status === "failed")) { log("AWS rechazó el mensaje: " + c.error_code + " – " + c.error_message, "err"); return; }
+    setTimeout(function () { poll(id, nonce, t0, last); }, 1500);
+  }).catch(function () { setTimeout(function () { poll(id, nonce, t0, last); }, 3000); });
+}
+$("out").onclick = function () {
+  api("POST", "/auth/v1/logout?scope=local").then(function () { token = null; uid = null; $("ping").disabled = true; $("out").disabled = true; log("Sesión cerrada."); });
+};
+</script></body></html>
