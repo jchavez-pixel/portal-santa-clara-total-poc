@@ -36,7 +36,7 @@ $("login").onclick = function () {
 };
 $("ping").onclick = function () {
   var nonce = uuid().slice(0, 12); log("1. Enviando ping a Supabase…");
-  api("POST", "/rest/v1/bridge_commands", { idempotency_key: uuid(), command_type: "system.ping", payload: { nonce: nonce } }, "return=representation").then(function (r) {
+  api("POST", "/rest/v1/bridge_commands?select=id,requester_id", { idempotency_key: uuid(), command_type: "system.ping", payload: { nonce: nonce } }, "return=representation").then(function (r) {
     if (r.status !== 201) { log("No se pudo enviar (HTTP " + r.status + ")", "err"); return; }
     var id = r.body[0].id; log("2. Supabase lo recibió. Esperando a AWS…"); poll(id, nonce, Date.now(), "");
   }).catch(function () { log("Sin conexión con Supabase.", "err"); });
