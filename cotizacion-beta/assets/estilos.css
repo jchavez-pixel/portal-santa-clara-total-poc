@@ -1,0 +1,1297 @@
+
+    @media print {
+      @page { size: A4 portrait; margin: 11mm; }
+      body { background: #ffffff !important; color: #0f172a !important; font-size: 10.5px !important; }
+      .no-print { display: none !important; }
+      .print-proposal-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+    }
+    .custom-scrollbar::-webkit-scrollbar { height: 7px; width: 7px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .tab-panel { animation: fadeSlide 0.2s ease-out; }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .alliance-ribbon { background: linear-gradient(90deg, #111111 0%, #FFAB00 52%, #FF4400 100%); }
+    .alliance-banner { background: linear-gradient(105deg, #090909 0%, #242424 68%, #5A2B00 100%); }
+    .input-error { border-color: #FF4400 !important; background-color: #FFF2E8 !important; }
+    .input-locked { background-color: #f1f5f9 !important; color: #64748b !important; cursor: not-allowed; }
+
+    .portal-login-bg { background: radial-gradient(circle at 78% 18%, rgba(255,184,0,.15), transparent 28%), linear-gradient(135deg,#090909 0%,#191919 55%,#2a1b05 100%); }
+    .portal-gold { color:#FFAB00; }
+    .portal-card { background:rgba(255,255,255,.97); border:1px solid rgba(255,255,255,.18); box-shadow:0 24px 80px rgba(0,0,0,.25); }
+    .portal-input:focus { outline:none; border-color:#FFAB00; box-shadow:0 0 0 3px rgba(255,184,0,.18); }
+    .portal-demo-note { border-left:4px solid #FFAB00; background:#FFF7DF; }
+    .portal-kpi { border-top:4px solid #FFAB00; }
+    .portal-kpi-dark { background:#151515; color:white; border-top:4px solid #FF4400; }
+    .portal-hidden { display:none !important; }
+  
+
+  /* ============================================================
+     TOTAL UI REFRESH — versión más ligera, sobria y gerencial
+     Solo modifica presentación; conserva IDs, eventos y cálculos.
+     ============================================================ */
+  :root {
+    --total-black: #171717;
+    --total-amber: #E5A900;
+    --total-gold: #F5B91A;
+    --total-orange: #E96A24;
+    --ui-bg: #F5F6F7;
+    --ui-border: #E7E9EC;
+    --ui-text: #25282D;
+    --ui-muted: #747A82;
+  }
+
+  html { scroll-behavior: smooth; }
+  body { background: var(--ui-bg) !important; color: var(--ui-text) !important; }
+
+  /* Login: menos bloque oscuro y más espacio visual */
+  #loginScreen {
+    background: #F3F4F5 !important;
+    padding: 28px !important;
+  }
+  #loginScreen > div {
+    max-width: 1040px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E6E8EB !important;
+    border-radius: 22px !important;
+    box-shadow: 0 18px 55px rgba(20, 24, 30, .08) !important;
+  }
+  #loginScreen > div > div:first-child {
+    background: #FAF9F6 !important;
+    color: var(--total-black) !important;
+    min-height: 390px !important;
+    padding: 44px !important;
+  }
+  #loginScreen > div > div:first-child .text-white,
+  #loginScreen > div > div:first-child .text-white\/65,
+  #loginScreen > div > div:first-child .text-white\/60,
+  #loginScreen > div > div:first-child .text-white\/45 {
+    color: #62666D !important;
+  }
+  #loginScreen > div > div:first-child h1 { color: #191A1C !important; font-size: clamp(2.25rem, 4vw, 3.2rem) !important; line-height: 1.08 !important; letter-spacing: -.045em !important; }
+  #loginScreen > div > div:first-child h1 span { color: #B88708 !important; }
+  #loginScreen > div > div:first-child p:first-of-type { color: #A67B08 !important; }
+  #loginScreen > div > div:first-child > div:last-child { color: #858990 !important; }
+  #loginScreen > div > div:first-child > div:first-child { margin-bottom: 44px !important; }
+  #loginScreen > div > div:first-child > div:first-child > div:first-child { box-shadow: 0 5px 14px rgba(181, 135, 8, .12) !important; }
+  #loginScreen > div > div:last-child { padding: 44px !important; }
+  #loginScreen h2 { font-size: 25px !important; letter-spacing: -.035em !important; }
+  #loginScreen .portal-demo-note { background: #F7F7F5 !important; border: 1px solid #ECECE8 !important; border-left: 3px solid var(--total-gold) !important; color: #656A70 !important; }
+  #loginScreen button { min-height: 58px; border-radius: 12px !important; box-shadow: none !important; transition: transform .16s ease, background .16s ease !important; }
+  #loginScreen button:hover { transform: translateY(-1px); }
+  #loginScreen button[onclick*="seller"] { background: #F3B91B !important; color: #171717 !important; }
+  #loginScreen button[onclick*="total"] { background: #202124 !important; color: #FFFFFF !important; border: 1px solid #202124 !important; }
+
+  /* Marco general y cabecera */
+  #appShell { min-height: 100vh; background: #F5F6F7; }
+  #appShell > header {
+    background: rgba(255,255,255,.97) !important;
+    border-bottom: 1px solid #E8EAED !important;
+    box-shadow: 0 2px 8px rgba(20,24,30,.025) !important;
+    backdrop-filter: blur(12px);
+  }
+  .alliance-ribbon { background: #E9B21A !important; height: 3px !important; }
+  .alliance-banner { background: #202124 !important; }
+  #hdrBrandWord { color: #191919 !important; }
+  #hdrChannelName { color: #33383E !important; }
+  #roleBadge { background: #F7F1DF !important; color: #72580A !important; border: 1px solid #EDE2BC !important; }
+  #appShell header .py-3\.5 { padding-top: 12px !important; padding-bottom: 12px !important; }
+  #appShell header nav { gap: 4px !important; }
+  #appShell header nav button {
+    padding: 10px 12px !important;
+    border-bottom-width: 2px !important;
+    border-radius: 8px 8px 0 0 !important;
+    font-size: 12px !important;
+    letter-spacing: 0 !important;
+  }
+  #appShell header nav button > span:first-child {
+    width: 20px !important; height: 20px !important; font-size: 10px !important;
+    background: #F0F1F2 !important; color: #697078 !important;
+  }
+  #appShell header nav button.border-tsf-magenta { border-bottom-color: #D7A20A !important; color: #202124 !important; }
+  #appShell header nav button.border-tsf-magenta > span:first-child { background: #F6E8B7 !important; color: #70560A !important; }
+  #appShell header button { box-shadow: none !important; }
+  #appShell header button.bg-tsf-magenta { background: #202124 !important; color: #FFFFFF !important; }
+  #appShell header button.bg-tsf-magenta:hover { background: #35383C !important; }
+  #appShell header button.bg-tsf-magenta span { color: inherit; }
+
+  /* Contenido, tarjetas y jerarquía */
+  #appShell main { max-width: 1320px !important; padding-top: 26px !important; padding-bottom: 48px !important; }
+  #appShell main section.bg-white,
+  #totalDashboard section.bg-white {
+    border-color: var(--ui-border) !important;
+    border-radius: 15px !important;
+    box-shadow: 0 2px 8px rgba(24, 28, 33, .025) !important;
+  }
+  #appShell main section[class*="border-t-4"] { border-top-width: 1px !important; }
+  #appShell main .shadow-sm,
+  #totalDashboard .shadow-sm { box-shadow: 0 2px 8px rgba(24, 28, 33, .025) !important; }
+  #appShell main h2, #appShell main h3, #appShell main h4,
+  #totalDashboard h2, #totalDashboard h3 { letter-spacing: -.018em; }
+  #appShell main h3.uppercase, #appShell main h2.uppercase { letter-spacing: .055em !important; }
+  #appShell main .border-b { border-color: #ECEEF0 !important; }
+  #appShell main .bg-slate-50 { background-color: #F8F9FA !important; }
+  #appShell main .bg-slate-100 { background-color: #F1F2F3 !important; }
+  #appShell main .bg-tsf-goldLight { background-color: #FBF6E8 !important; }
+  #appShell main .bg-tsf-goldLight\/70 { background-color: #FBF7EA !important; }
+  #appShell main .bg-tsf-goldLight\/60 { background-color: #FBF7EA !important; }
+  #appShell main .bg-amber-50 { background-color: #FBF8EF !important; }
+  #appShell main .text-tsf-magenta { color: #9A740D !important; }
+  #appShell main .text-amber-900 { color: #72580A !important; }
+  #appShell main .text-asc-navy { color: #34404D !important; }
+  #appShell main .bg-asc-navy { background-color: #303943 !important; }
+  #appShell main .border-t-asc-navy { border-top-color: #D8DDE2 !important; }
+  #appShell main .border-t-tsf-gold { border-top-color: #E7C45D !important; }
+
+  /* Mensaje de maqueta: discreto, sin alerta amarilla dominante */
+  #appShell main > .bg-amber-50 {
+    background: #F8F8F6 !important;
+    border: 1px solid #E9E9E4 !important;
+    border-left: 3px solid #D8A91B !important;
+    color: #656A70 !important;
+    border-radius: 10px !important;
+    padding: 11px 15px !important;
+  }
+  .portal-demo-note { background: #F8F8F6 !important; border: 1px solid #EAEAE5 !important; border-left: 3px solid #D8A91B !important; color: #656A70 !important; }
+
+  /* Formularios: superficies blancas y controles homogéneos */
+  #appShell input:not([type="checkbox"]):not([type="file"]),
+  #appShell select,
+  #appShell textarea {
+    background-color: #FFFFFF !important;
+    border: 1px solid #DDE1E5 !important;
+    border-radius: 9px !important;
+    color: #30343A !important;
+    box-shadow: none !important;
+    min-height: 38px;
+  }
+  #appShell input:focus, #appShell select:focus, #appShell textarea:focus {
+    outline: none !important;
+    border-color: #D5A51B !important;
+    box-shadow: 0 0 0 3px rgba(229,169,0,.12) !important;
+  }
+  #appShell label { color: #626971 !important; font-weight: 600 !important; }
+  #appShell input::placeholder, #appShell textarea::placeholder { color: #A1A6AD !important; }
+  #appShell .input-locked { background: #F1F2F3 !important; color: #777E86 !important; }
+
+  /* Botones: menos saturación, jerarquía clara */
+  #appShell button { border-radius: 9px; font-weight: 600; box-shadow: none !important; }
+  #appShell button.bg-tsf-magenta,
+  #appShell button.hover\:bg-tsf-magentaDark { background: #202124 !important; color: #FFFFFF !important; }
+  #appShell button.bg-tsf-magenta:hover { background: #373A3E !important; }
+  #appShell button.bg-asc-navy { background: #303943 !important; color: #FFFFFF !important; }
+  #appShell button.bg-asc-navy:hover { background: #414B56 !important; }
+  #appShell button.bg-\[\#FFAB00\] { background: #F1B91B !important; color: #202124 !important; }
+  #appShell button.bg-white { border-color: #E1E4E7 !important; }
+
+  /* Tablas: lectura más descansada */
+  #appShell table { border-collapse: separate !important; border-spacing: 0; }
+  #appShell table thead,
+  #appShell table thead.bg-asc-navy,
+  #appShell table thead.bg-slate-100 {
+    background: #F2F4F5 !important;
+    color: #626A73 !important;
+  }
+  #appShell table thead th {
+    color: #626A73 !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: .045em !important;
+    padding-top: 11px !important; padding-bottom: 11px !important;
+    border-bottom: 1px solid #E5E8EB !important;
+  }
+  #appShell table tbody td { border-color: #EEF0F2 !important; }
+  #appShell table tbody tr:hover { background: #FAFBFC !important; }
+
+  /* Dashboard TOTAL: sustituir el gran bloque negro por una cabecera limpia */
+  #totalDashboard > div:first-child {
+    background: #FFFFFF !important;
+    color: #24272B !important;
+    border: 1px solid #E7E9EC !important;
+    border-left: 4px solid #E5B21B !important;
+    border-radius: 15px !important;
+    box-shadow: 0 2px 8px rgba(24,28,33,.025) !important;
+  }
+  #totalDashboard > div:first-child h2 { color: #202124 !important; font-size: 25px !important; }
+  #totalDashboard > div:first-child p { color: #737980 !important; }
+  #totalDashboard > div:first-child p.text-\[\#FFAB00\] { color: #9B7611 !important; }
+  #totalDashboard > div:first-child button { border-radius: 9px !important; }
+  #totalDashboard > div:first-child button:first-child { background: #F1B91B !important; color: #202124 !important; }
+  #totalDashboard > div:first-child button:last-child { background: #F2F3F4 !important; color: #33383E !important; border: 1px solid #E3E5E8 !important; }
+  .portal-kpi { border-top: 0 !important; border-left: 3px solid #E5B21B !important; }
+  .portal-kpi-dark { background: #FFFFFF !important; color: #24272B !important; border-top: 0 !important; border-left: 3px solid #E96A24 !important; border: 1px solid #E7E9EC !important; }
+  .portal-kpi-dark p, .portal-kpi-dark .text-white\/45 { color: #737980 !important; }
+  .portal-kpi-dark .text-\[\#FFAB00\] { color: #9B7611 !important; }
+
+  /* Secciones específicas */
+  #tabPanel-1 > div:first-child { background: #FFFFFF !important; }
+  #tabPanel-1 > div:first-child .bg-tsf-gold { background: #F6E7B6 !important; color: #51400D !important; box-shadow: none !important; }
+  #tabPanel-1 section h3 { font-size: 11px !important; }
+  #tabPanel-2 aside section { padding: 17px !important; }
+  #tabPanel-2 .grid > div[class*="rounded-2xl"] { border-radius: 13px !important; }
+  #tabPanel-3 .bg-gradient-to-r { background: #FAFAF8 !important; }
+  #tabPanel-3 .print-proposal-sheet { box-shadow: none !important; }
+  #tabPanel-4 > div:first-child {
+    background: #FFFFFF !important; color: #202124 !important;
+    border: 1px solid #E7E9EC !important; border-left: 4px solid #E5B21B !important;
+    box-shadow: none !important;
+  }
+  #tabPanel-4 > div:first-child h2 { color: #202124 !important; }
+  #tabPanel-4 > div:first-child p { color: #737980 !important; }
+  #tabPanel-4 > div:first-child p.text-\[\#FFAB00\] { color: #9B7611 !important; }
+
+  /* Ventanas de configuración */
+  #adminModal > div > div:first-child,
+  #spModal > div > div:first-child { background: #202124 !important; }
+  #adminModal #adminPanelView h3 { color: #39424D !important; }
+  #adminModal #adminPanelView input,
+  #adminModal #adminPanelView textarea { background: #FFFFFF !important; }
+
+  /* Pequeños detalles */
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #D5D9DD !important; }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #B8BEC5 !important; }
+  #appShell .rounded-2xl { border-radius: 15px !important; }
+  #appShell .rounded-xl { border-radius: 10px !important; }
+  #appShell .shadow-2xl { box-shadow: 0 18px 50px rgba(20,24,30,.12) !important; }
+
+  @media (max-width: 760px) {
+    #loginScreen { padding: 12px !important; }
+    #loginScreen > div > div:first-child { min-height: auto !important; padding: 28px !important; }
+    #loginScreen > div > div:first-child > div:first-child { margin-bottom: 28px !important; }
+    #loginScreen > div > div:last-child { padding: 28px !important; }
+    #appShell header nav { padding-bottom: 2px; }
+    #appShell header nav button { padding: 9px 10px !important; }
+    #appShell main { padding-left: 14px !important; padding-right: 14px !important; }
+  }
+
+
+  /* Navegación de pantallas: el selector por ID debe respetar .hidden.
+     Evita que la portada permanezca visible debajo del módulo tras ingresar. */
+  #loginScreen.hidden { display: none !important; }
+  #loginScreen:not(.hidden) { display: flex !important; }
+  #appShell.hidden { display: none !important; }
+  #appShell:not(.hidden) { display: block !important; }
+
+  /* ============================================================
+     TOTAL / GRUPO PROGRESO — SISTEMA VISUAL 2026
+     Colores del brandbook: negro, ámbar, naranja y grises.
+     Tipografía: SF Pro Display / Arial como respaldo web.
+     ============================================================ */
+  :root {
+    --brand-black: #000000;
+    --brand-amber: #FFAB00;
+    --brand-orange: #FF4400;
+    --brand-gray: #D9D9D9;
+    --brand-mid-gray: #A6A6A6;
+    --ui-bg: #F4F4F4;
+    --ui-surface: #FFFFFF;
+    --ui-border: #D9D9D9;
+    --ui-text: #111111;
+    --ui-muted: #666666;
+  }
+  html { scroll-behavior: smooth; }
+  body, button, input, select, textarea {
+    font-family: "SF Pro Display", "SF Pro Text", Arial, sans-serif !important;
+  }
+  body { background: var(--ui-bg) !important; color: var(--ui-text) !important; }
+
+  /* Login: composición editorial, sencilla y con el logotipo oficial. */
+  #loginScreen.login-screen {
+    min-height: 100vh;
+    padding: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F1F1F1 !important;
+  }
+  .login-frame {
+    width: min(1180px, 100%);
+    min-height: 650px;
+    display: grid;
+    grid-template-columns: 1.08fr .92fr;
+    background: #FFFFFF;
+    border: 1px solid var(--brand-gray);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: none;
+  }
+  .login-brand-panel {
+    position: relative;
+    overflow: hidden;
+    min-height: 650px;
+    padding: 54px 58px 42px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #FFFFFF;
+    border-right: 1px solid var(--brand-gray);
+  }
+  .login-brand-panel::after {
+    content: "";
+    position: absolute;
+    width: 310px;
+    height: 310px;
+    right: -88px;
+    bottom: -96px;
+    opacity: .12;
+    background: var(--brand-gray);
+    clip-path: polygon(0 66%, 65% 0, 65% 30%, 100% 30%, 100% 100%, 68% 100%, 68% 48%, 22% 94%);
+    pointer-events: none;
+  }
+  .login-brand-content, .login-brand-footer { position: relative; z-index: 1; }
+  .login-wordmark { display: block; width: 218px; max-width: 72%; height: auto; object-fit: contain; object-position: left center; margin: 0 0 76px; }
+  .login-eyebrow, .login-kicker {
+    display: flex; align-items: center; gap: 10px;
+    color: #555555; font-size: 11px; font-weight: 700; letter-spacing: .12em;
+  }
+  .login-eyebrow span { width: 22px; height: 3px; display: inline-block; background: var(--brand-orange); }
+  .login-brand-panel h1 {
+    margin: 24px 0 18px; color: var(--brand-black);
+    font-size: clamp(42px, 5vw, 62px); line-height: 1.02;
+    font-weight: 600; letter-spacing: -.045em;
+  }
+  .login-brand-panel h1 span { color: #D58E00; }
+  .login-intro { max-width: 430px; margin: 0; color: #555555; font-size: 16px; line-height: 1.65; }
+  .login-brand-footer { display: flex; align-items: center; gap: 12px; color: #222222; font-size: 13px; font-weight: 600; }
+  .brand-corner { width: 12px; height: 12px; display: inline-block; border-left: 3px solid var(--brand-orange); border-top: 3px solid var(--brand-orange); }
+  .login-access-panel { display: flex; align-items: center; justify-content: center; padding: 54px 52px; background: #F7F7F7; }
+  .login-access-content { width: 100%; max-width: 390px; }
+  .login-kicker { color: #8A6200; margin: 0 0 18px; }
+  .login-access-content h2 { margin: 0; color: #000000; font-size: 34px; line-height: 1.12; font-weight: 600; letter-spacing: -.035em; }
+  .login-subtitle { margin: 12px 0 30px; color: #666666; font-size: 15px; line-height: 1.5; }
+  .login-options { display: grid; gap: 12px; }
+  .login-option {
+    width: 100%; min-height: 82px; padding: 15px 16px;
+    display: flex; align-items: center; gap: 14px; text-align: left;
+    border: 1px solid #BDBDBD; border-radius: 3px;
+    background: #FFFFFF; color: #000000; box-shadow: none;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .login-option:hover { border-color: #000000; background: #FAFAFA; }
+  .login-option-primary { background: var(--brand-amber); border-color: var(--brand-amber); }
+  .login-option-primary:hover { background: #F3A500; border-color: #F3A500; }
+  .login-option-code { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; background: #000000; color: #FFFFFF; font-size: 11px; font-weight: 700; }
+  .login-option-copy { display: block; flex: 1; min-width: 0; }
+  .login-option-copy strong { display: block; font-size: 15px; font-weight: 700; }
+  .login-option-copy small { display: block; margin-top: 5px; color: #555555; font-size: 11px; line-height: 1.35; font-weight: 400; }
+  .login-option-arrow { font-size: 22px; line-height: 1; color: #000000; }
+  .login-demo-note { margin-top: 24px; padding: 13px 15px; border-left: 3px solid var(--brand-orange); background: #EDEDED; color: #444444; font-size: 12px; line-height: 1.55; }
+  .login-security-note { margin: 20px 0 0; padding-top: 18px; border-top: 1px solid var(--brand-gray); color: #777777; font-size: 11px; line-height: 1.6; }
+
+  /* Cabecera y marca */
+  #appShell { min-height: 100vh; background: var(--ui-bg) !important; }
+  #appShell > header { background: #FFFFFF !important; border-bottom: 1px solid var(--brand-gray) !important; box-shadow: none !important; backdrop-filter: none !important; }
+  .alliance-ribbon { height: 4px !important; background: var(--brand-amber) !important; }
+  .alliance-banner { background: #000000 !important; }
+  .total-header-brand { min-width: 128px; padding-right: 18px; border-right: 1px solid var(--brand-gray); }
+  .total-header-wordmark { display: block; width: 126px; height: auto; max-height: 68px; object-fit: contain; }
+  #hdrBrandWord { color: #000000 !important; }
+  #hdrChannelName { color: #000000 !important; }
+  #roleBadge { background: #000000 !important; color: var(--brand-amber) !important; border: 0 !important; border-radius: 2px !important; }
+  #appShell header .py-3\.5 { padding-top: 8px !important; padding-bottom: 8px !important; }
+  #appShell header nav { gap: 0 !important; }
+  #appShell header nav button { padding: 11px 14px !important; border-radius: 0 !important; border-bottom-width: 3px !important; font-size: 12px !important; }
+  #appShell header nav button.border-tsf-magenta { border-bottom-color: var(--brand-amber) !important; color: #000000 !important; }
+  #appShell header nav button.border-tsf-magenta > span:first-child { background: #000000 !important; color: #FFFFFF !important; }
+  #appShell header button { box-shadow: none !important; }
+
+  /* Superficies y jerarquía: rectas, claras, sin sombras ni tarjetas oscuras. */
+  #appShell main { max-width: 1360px !important; padding-top: 24px !important; padding-bottom: 44px !important; }
+  #appShell main section, #appShell main .bg-white, #totalDashboard section {
+    border-color: var(--brand-gray) !important; border-radius: 4px !important; box-shadow: none !important;
+  }
+  #appShell main section[class*="border-t-4"] { border-top-width: 1px !important; }
+  #appShell main .shadow-sm, #totalDashboard .shadow-sm, #appShell .shadow-lg, #appShell .shadow-md { box-shadow: none !important; }
+  #appShell .rounded-2xl, #appShell .rounded-3xl, #appShell .rounded-xl { border-radius: 4px !important; }
+  #appShell .rounded-lg { border-radius: 3px !important; }
+  #appShell main h2, #appShell main h3, #appShell main h4, #totalDashboard h2, #totalDashboard h3 { color: #000000; letter-spacing: -.02em; }
+  #appShell main h3.uppercase, #appShell main h2.uppercase { letter-spacing: .025em !important; }
+  #appShell main .border-b { border-color: #E5E5E5 !important; }
+  #appShell main .bg-slate-50 { background-color: #F7F7F7 !important; }
+  #appShell main .bg-slate-100 { background-color: #EEEEEE !important; }
+  #appShell main .bg-slate-200 { background-color: #D9D9D9 !important; }
+  #appShell main .bg-tsf-goldLight, #appShell main [class~="bg-tsf-goldLight/70"], #appShell main [class~="bg-tsf-goldLight/60"] { background-color: #F5F5F5 !important; }
+  #appShell main .text-tsf-magenta, #appShell main .text-tsf-amber, #appShell main .text-asc-navy { color: #000000 !important; }
+  #appShell main .text-amber-800, #appShell main .text-amber-900 { color: #5F4600 !important; }
+  #appShell main .bg-asc-navy, #appShell main .bg-asc-blue { background-color: #000000 !important; color: #FFFFFF !important; }
+  #appShell main .border-t-asc-navy { border-top-color: #000000 !important; }
+  #appShell main .border-t-tsf-gold { border-top-color: var(--brand-amber) !important; }
+  #appShell main .bg-asc-red { background-color: var(--brand-orange) !important; color: #FFFFFF !important; }
+  #appShell main .text-asc-red { color: var(--brand-orange) !important; }
+  #appShell main .bg-gradient-to-r { background: #F4F4F4 !important; }
+
+  /* Controles y acciones */
+  #appShell input:not([type="checkbox"]):not([type="file"]), #appShell select, #appShell textarea {
+    background: #FFFFFF !important; color: #111111 !important;
+    border: 1px solid var(--brand-mid-gray) !important; border-radius: 3px !important;
+    box-shadow: none !important; min-height: 40px;
+  }
+  #appShell input:focus, #appShell select:focus, #appShell textarea:focus { outline: none !important; border-color: var(--brand-amber) !important; box-shadow: 0 0 0 2px rgba(255,171,0,.16) !important; }
+  #appShell label { color: #444444 !important; font-weight: 600 !important; }
+  #appShell input::placeholder, #appShell textarea::placeholder { color: #A6A6A6 !important; }
+  #appShell button { border-radius: 3px !important; box-shadow: none !important; font-weight: 600; }
+  #appShell button.bg-tsf-magenta, #appShell button.hover\:bg-tsf-magentaDark { background: var(--brand-amber) !important; color: #000000 !important; border-color: var(--brand-amber) !important; }
+  #appShell button.bg-tsf-magenta:hover { background: #F0A000 !important; }
+  #appShell button.bg-asc-navy { background: #000000 !important; color: #FFFFFF !important; }
+  #appShell button.bg-asc-navy:hover { background: #333333 !important; }
+  #appShell button.bg-white { border-color: var(--brand-gray) !important; }
+  #appShell .portal-demo-note { background: #EEEEEE !important; border: 1px solid #D9D9D9 !important; border-left: 3px solid var(--brand-orange) !important; color: #444444 !important; border-radius: 3px !important; }
+
+  /* Tablas y resultados */
+  #appShell table { border-collapse: collapse !important; border-spacing: 0 !important; }
+  #appShell table thead, #appShell table thead.bg-asc-navy, #appShell table thead.bg-slate-100 { background: #000000 !important; color: #FFFFFF !important; }
+  #appShell table thead th { background: #000000 !important; color: #FFFFFF !important; font-size: 10px !important; font-weight: 600 !important; letter-spacing: .02em !important; padding-top: 12px !important; padding-bottom: 12px !important; border-bottom: 1px solid #333333 !important; }
+  #appShell table tbody td { border-bottom: 1px solid #E5E5E5 !important; }
+  #appShell table tbody tr:hover { background: #F7F7F7 !important; }
+  #appShell table tfoot { background: #EEEEEE !important; color: #111111 !important; }
+
+  /* Panel gerencial y KPIs: una misma superficie, sin paneles negros dominantes. */
+  #totalDashboard > div:first-child { background: #FFFFFF !important; color: #111111 !important; border: 1px solid var(--brand-gray) !important; border-left: 4px solid var(--brand-amber) !important; border-radius: 4px !important; box-shadow: none !important; }
+  #totalDashboard > div:first-child h2 { color: #000000 !important; font-size: 26px !important; }
+  #totalDashboard > div:first-child p { color: #666666 !important; }
+  #totalDashboard > div:first-child p.text-\[\#FFAB00\] { color: #8A6200 !important; }
+  .portal-kpi, .portal-kpi-dark { background: #FFFFFF !important; color: #111111 !important; border: 1px solid var(--brand-gray) !important; border-top: 0 !important; border-left: 3px solid var(--brand-amber) !important; border-radius: 4px !important; box-shadow: none !important; }
+  .portal-kpi-dark { border-left-color: var(--brand-orange) !important; }
+  .portal-kpi-dark p, .portal-kpi-dark .text-white\/45 { color: #666666 !important; }
+  .portal-kpi-dark .text-\[\#FFAB00\] { color: #6D4C00 !important; }
+
+  /* Estados: naranja solo como acento; el resto queda neutro. */
+  #appShell .bg-amber-50, #appShell .bg-amber-100 { background: #F5F5F5 !important; }
+  #appShell .text-amber-900, #appShell .text-amber-800 { color: #4D3A00 !important; }
+  #appShell .border-amber-200, #appShell .border-amber-300 { border-color: #D9D9D9 !important; }
+  #appShell .text-emerald-700, #appShell .text-emerald-800, #appShell .text-emerald-900 { color: #245B3A !important; }
+  #appShell .bg-emerald-50, #appShell .bg-emerald-100 { background: #EDF4EF !important; }
+
+  /* Ventanas de administración y Remote */
+  #adminModal > div > div:first-child, #spModal > div > div:first-child { background: #000000 !important; }
+  #adminModal #adminPanelView h3 { color: #000000 !important; }
+  #adminModal #adminPanelView input, #adminModal #adminPanelView textarea { background: #FFFFFF !important; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #A6A6A6 !important; }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #777777 !important; }
+
+  @media (max-width: 850px) {
+    #loginScreen.login-screen { padding: 14px; }
+    .login-frame { grid-template-columns: 1fr; min-height: 0; }
+    .login-brand-panel { min-height: 390px; padding: 34px 30px; border-right: 0; border-bottom: 1px solid var(--brand-gray); }
+    .login-wordmark { width: 170px; margin-bottom: 46px; }
+    .login-brand-panel h1 { font-size: clamp(38px, 8vw, 52px); }
+    .login-access-panel { padding: 34px 28px; }
+    .login-brand-footer { margin-top: 42px; }
+    .total-header-wordmark { width: 105px; }
+  }
+
+
+
+  /* Acceso posterior a la selección: permanece dentro del mismo panel y de la misma página. */
+  .portal-auth-view { width: 100%; animation: portalAuthIn .24s ease-out both; }
+  @keyframes portalAuthIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+  .portal-back-link {
+    display: inline-flex; align-items: center; gap: 9px; padding: 0; margin: 0 0 38px;
+    color: #686868; background: transparent; border: 0; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: color .16s ease;
+  }
+  .portal-back-link:hover { color: #000000; }
+  .portal-back-link span { font-size: 19px; line-height: 1; }
+  .portal-auth-heading { display: flex; align-items: center; gap: 15px; margin-bottom: 13px; }
+  .portal-auth-mark {
+    width: 44px; height: 44px; display: grid; place-items: center; flex: 0 0 44px;
+    background: #FFAB00; color: #000000; font-size: 12px; font-weight: 800; letter-spacing: .02em;
+  }
+  .portal-auth-mark.is-total { background: #000000; color: #FFAB00; }
+  .portal-auth-eyebrow { margin: 0 0 5px; color: #8A6200; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+  .portal-auth-heading h2 { margin: 0; color: #111111; font-size: 31px; line-height: 1.08; font-weight: 650; letter-spacing: -.045em; }
+  .portal-auth-subtitle { margin: 0 0 29px; color: #686868; font-size: 13px; line-height: 1.55; }
+  .portal-auth-form { display: grid; gap: 9px; }
+  .portal-auth-form label { margin-top: 8px; color: #333333; font-size: 11px; font-weight: 700; letter-spacing: .015em; }
+  .portal-auth-form input {
+    width: 100%; height: 49px; padding: 0 14px; border: 1px solid #D9D9D9; border-radius: 2px;
+    background: #FFFFFF; color: #111111; font-size: 13px; outline: none; transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  .portal-auth-form input::placeholder { color: #A0A0A0; }
+  .portal-auth-form input:focus { border-color: #D99A00; box-shadow: 0 0 0 3px rgba(255,171,0,.12); }
+  .portal-password-wrap { position: relative; }
+  .portal-password-wrap input { padding-right: 78px; }
+  .portal-password-wrap button {
+    position: absolute; top: 0; right: 0; height: 49px; padding: 0 13px; border: 0; background: transparent;
+    color: #777777; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .portal-password-wrap button:hover { color: #111111; }
+  .portal-auth-submit {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; height: 51px;
+    margin-top: 18px; padding: 0 17px; border: 1px solid #FFAB00; border-radius: 2px;
+    background: #FFAB00; color: #111111; font-size: 13px; font-weight: 800; cursor: pointer;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .portal-auth-submit:hover { background: #F3A000; border-color: #F3A000; }
+  .portal-auth-submit span { font-size: 19px; font-weight: 400; }
+  .portal-auth-demo-entry {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; height: 47px;
+    margin-top: 9px; padding: 0 16px; border: 1px solid #D9D9D9; border-radius: 2px;
+    background: #FFFFFF; color: #222222; font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .portal-auth-demo-entry:hover { background: #F4F4F2; border-color: #A6A6A6; }
+  .portal-auth-demo-entry span { color: #D99A00; font-size: 17px; font-weight: 400; }
+  .portal-auth-demo { display: flex; align-items: flex-start; gap: 10px; margin-top: 24px; padding-top: 17px; border-top: 1px solid #D9D9D9; color: #777777; font-size: 10.5px; line-height: 1.55; }
+  .portal-auth-demo-dot { width: 7px; height: 7px; margin-top: 4px; flex: 0 0 7px; border-radius: 50%; background: #FFAB00; }
+  .portal-auth-demo strong { color: #333333; }
+  @media (max-width: 850px) {
+    .portal-back-link { margin-bottom: 28px; }
+    .portal-auth-heading h2 { font-size: 28px; }
+  }
+
+
+
+  /* TOTAL 2026 - refinement of the application screens only.
+     The landing screen (#loginScreen) is intentionally untouched. */
+  #appShell {
+    --app-black: #000000;
+    --app-amber: #FFAB00;
+    --app-orange: #FF4400;
+    --app-gray: #D9D9D9;
+    --app-mid: #A6A6A6;
+    --app-bg: #F4F4F4;
+    --app-line: #E5E5E5;
+    --app-text: #171717;
+    --app-muted: #6D6D6D;
+    min-height: 100vh;
+    background: var(--app-bg) !important;
+    color: var(--app-text) !important;
+    font-size: 14px;
+  }
+
+  /* Header: compact, calm and easy to scan. */
+  #appShell > header {
+    background: rgba(255,255,255,.98) !important;
+    border-bottom: 1px solid var(--app-line) !important;
+    box-shadow: none !important;
+    backdrop-filter: blur(10px);
+  }
+  #appShell .alliance-ribbon { height: 3px !important; background: var(--app-amber) !important; }
+  #appShell .total-header-brand { min-width: 112px; padding-right: 16px; border-right: 1px solid var(--app-line); }
+  #appShell .total-header-wordmark { width: 112px; max-height: 54px; object-fit: contain; }
+  #appShell #hdrChannelName { color: #111111 !important; font-size: 13px !important; }
+  #appShell #roleBadge { background: #F2F2F2 !important; color: #333333 !important; border: 1px solid #E4E4E4 !important; border-radius: 3px !important; }
+  #appShell header nav { gap: 2px !important; border-top: 1px solid #EEEEEE; }
+  #appShell header nav button {
+    padding: 12px 14px !important;
+    border: 0 !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #666666 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    white-space: nowrap;
+  }
+  #appShell header nav button:hover { color: #000000 !important; background: #FAFAFA !important; }
+  #appShell header nav button.border-tsf-magenta { border-bottom-color: var(--app-amber) !important; color: #000000 !important; }
+  #appShell header nav button > span:first-child {
+    width: auto !important; height: auto !important; min-width: 18px;
+    background: transparent !important; color: #A6A6A6 !important;
+    font-size: 10px !important; font-weight: 700 !important;
+  }
+  #appShell header nav button.border-tsf-magenta > span:first-child { background: transparent !important; color: #000000 !important; }
+  #appShell header button { border-radius: 5px !important; box-shadow: none !important; }
+  #appShell header button.bg-tsf-magenta { background: var(--app-amber) !important; border-color: var(--app-amber) !important; color: #000000 !important; }
+  #appShell header button.bg-tsf-magenta:hover { background: #F0A000 !important; }
+  #appShell #remoteStatusPill { background: #F6F6F6 !important; color: #555555 !important; border: 1px solid #E5E5E5 !important; }
+
+  /* Main canvas and section rhythm. */
+  #appShell main { max-width: 1320px !important; padding: 26px 30px 54px !important; }
+  #appShell main section,
+  #appShell main section.bg-white,
+  #totalDashboard section {
+    background: #FFFFFF !important;
+    border: 1px solid var(--app-line) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }
+  #appShell main section[class*="border-t-4"] { border-top-width: 1px !important; }
+  #appShell main .rounded-2xl, #appShell main .rounded-3xl { border-radius: 8px !important; }
+  #appShell main .rounded-xl { border-radius: 6px !important; }
+  #appShell main .rounded-lg { border-radius: 5px !important; }
+  #appShell main .shadow-sm, #appShell main .shadow-md, #appShell main .shadow-lg, #appShell main .shadow-2xl,
+  #totalDashboard .shadow-sm, #totalDashboard .shadow-md { box-shadow: none !important; }
+  #appShell main h2, #appShell main h3, #appShell main h4,
+  #totalDashboard h2, #totalDashboard h3 { color: #111111 !important; letter-spacing: -.02em; }
+  #appShell main h3.uppercase, #appShell main h2.uppercase { letter-spacing: .06em !important; }
+  #appShell main .border-b { border-color: #ECECEC !important; }
+  #appShell main .bg-white { background: #FFFFFF !important; }
+  #appShell main .bg-slate-50 { background: #F8F8F7 !important; }
+  #appShell main .bg-slate-100 { background: #F1F1F1 !important; }
+  #appShell main .bg-slate-200 { background: #E5E5E5 !important; }
+  #appShell main .bg-tsf-goldLight,
+  #appShell main [class~="bg-tsf-goldLight/70"],
+  #appShell main [class~="bg-tsf-goldLight/60"] { background: #FFF8E9 !important; }
+  #appShell main .text-tsf-magenta, #appShell main .text-tsf-amber, #appShell main .text-asc-navy { color: #171717 !important; }
+  #appShell main .text-amber-800, #appShell main .text-amber-900 { color: #755300 !important; }
+  #appShell main .text-slate-400 { color: #929292 !important; }
+  #appShell main .text-slate-500, #appShell main .text-slate-600 { color: #666666 !important; }
+  #appShell main .bg-asc-navy, #appShell main .bg-asc-blue { background: #171717 !important; color: #FFFFFF !important; }
+  #appShell main .border-t-asc-navy { border-top-color: #D9D9D9 !important; }
+  #appShell main .border-t-tsf-gold { border-top-color: var(--app-amber) !important; }
+  #appShell main .bg-asc-red { background: var(--app-orange) !important; color: #FFFFFF !important; }
+  #appShell main .text-asc-red { color: var(--app-orange) !important; }
+  #appShell main .bg-gradient-to-r { background: #F7F7F6 !important; }
+
+  /* The dark hero blocks become quiet white section headers. */
+  #appShell main [class~="bg-[#111111]"] {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    border: 1px solid var(--app-line) !important;
+    border-left: 4px solid var(--app-amber) !important;
+    border-radius: 8px !important;
+    padding: 20px 22px !important;
+  }
+  #appShell main [class~="bg-[#111111]"] .text-white { color: #111111 !important; }
+  #appShell main [class~="bg-[#111111]"] [class~="text-white/55"],
+  #appShell main [class~="bg-[#111111]"] [class~="text-white/60"] { color: #666666 !important; }
+  #appShell main [class~="bg-[#111111]"] [class~="bg-white/10"] { background: #F2F2F2 !important; color: #755300 !important; border-color: #E5E5E5 !important; }
+  #appShell main [class~="bg-[#111111]"] button:first-child { background: var(--app-amber) !important; color: #111111 !important; }
+  #appShell main [class~="bg-[#111111]"] button:last-child { background: #FFFFFF !important; color: #333333 !important; border: 1px solid #D9D9D9 !important; }
+
+  /* Status strip: informational, not a warning banner. */
+  #appShell main > .no-print.rounded-xl,
+  #appShell main > .no-print.border-amber-300 {
+    background: #F7F7F6 !important;
+    border: 1px solid #E5E5E5 !important;
+    border-left: 3px solid var(--app-orange) !important;
+    border-radius: 5px !important;
+    color: #555555 !important;
+    box-shadow: none !important;
+    padding: 10px 14px !important;
+    line-height: 1.5;
+  }
+
+  /* First tab: clear two-column client form and vehicle table. */
+  #tabPanel-1 > div:first-child { background: #FFFFFF !important; border-radius: 8px !important; }
+  #tabPanel-1 > div:first-child .bg-tsf-gold { background: #FFF3D2 !important; color: #6A4A00 !important; box-shadow: none !important; }
+  #tabPanel-1 section { padding: 20px !important; }
+  #tabPanel-1 section h3 { font-size: 11px !important; }
+  #tabPanel-1 section .border-b { padding-bottom: 12px !important; }
+  #tabPanel-1 .overflow-x-auto { border-radius: 6px; }
+
+  /* Simulator: balanced columns, softer inputs and neutral KPIs. */
+  #tabPanel-2 aside section { padding: 18px !important; }
+  #tabPanel-2 aside section + section { margin-top: 0 !important; }
+  #tabPanel-2 aside h2 { color: #333333 !important; font-size: 11px !important; }
+  #tabPanel-2 .grid > div[class*="rounded-2xl"] { border-radius: 7px !important; }
+  #tabPanel-2 .grid > div.bg-white { border: 1px solid #E5E5E5 !important; border-top: 1px solid #E5E5E5 !important; }
+  #tabPanel-2 .bg-gradient-to-br { background: #FFFFFF !important; color: #111111 !important; border: 1px solid #E5E5E5 !important; border-left: 3px solid var(--app-amber) !important; border-radius: 8px !important; box-shadow: none !important; }
+  #tabPanel-2 .bg-gradient-to-br .text-white { color: #111111 !important; }
+  #tabPanel-2 .bg-gradient-to-br .text-tsf-gold { color: #755300 !important; }
+  #tabPanel-2 .bg-slate-50.border { border-color: #E8E8E8 !important; }
+  #tabPanel-2 .text-amber-700 { color: #755300 !important; }
+  #tabPanel-2 #btnOpLeasing { background: #FFF4D6 !important; color: #171717 !important; border: 1px solid #E8C56B !important; }
+  #tabPanel-2 #scheduleSubtitle { color: #777777 !important; line-height: 1.5; }
+  #tabPanel-2 #svgChartContainer { min-height: 210px; }
+
+  /* Proposal and queue. */
+  #tabPanel-3 section { padding: 20px !important; }
+  #tabPanel-3 .print-proposal-sheet { border: 1px solid #D9D9D9 !important; box-shadow: none !important; }
+  #tabPanel-3 .bg-gradient-to-r { background: #F7F7F6 !important; }
+  #tabPanel-3 .text-asc-navy { color: #111111 !important; }
+
+  /* Prefactibility: same visual language as the quote form. */
+  #tabPanel-4 > div:first-child { background: #FFFFFF !important; color: #111111 !important; border: 1px solid #E5E5E5 !important; border-left: 4px solid var(--app-amber) !important; border-radius: 8px !important; box-shadow: none !important; }
+  #tabPanel-4 > div:first-child .text-white { color: #111111 !important; }
+  #tabPanel-4 > div:first-child [class~="text-white/55"] { color: #666666 !important; }
+  #tabPanel-4 > div:first-child [class~="bg-white/10"] { background: #F4F4F4 !important; color: #755300 !important; }
+  #tabPanel-4 section { padding: 20px !important; }
+
+  /* Inputs: consistent height, light borders, restrained focus. */
+  #appShell input:not([type="checkbox"]):not([type="file"]),
+  #appShell select, #appShell textarea {
+    background: #FFFFFF !important;
+    color: #171717 !important;
+    border: 1px solid #D9D9D9 !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+    min-height: 40px;
+  }
+  #appShell input:focus, #appShell select:focus, #appShell textarea:focus {
+    outline: none !important;
+    border-color: #D6A000 !important;
+    box-shadow: 0 0 0 2px rgba(255,171,0,.13) !important;
+  }
+  #appShell label { color: #4D4D4D !important; font-weight: 600 !important; }
+  #appShell input::placeholder, #appShell textarea::placeholder { color: #A6A6A6 !important; }
+  #appShell input[type="file"] { color: #666666 !important; font-size: 12px !important; }
+  #appShell .input-locked { background: #F1F1F1 !important; color: #777777 !important; }
+
+  /* Buttons: one clear primary action, the rest neutral. */
+  #appShell main button { border-radius: 5px !important; box-shadow: none !important; font-weight: 600; transition: background .15s ease, border-color .15s ease; }
+  #appShell main button.bg-tsf-magenta,
+  #appShell main button.hover\:bg-tsf-magentaDark,
+  #appShell main button[class~="bg-[#FFAB00]"] { background: var(--app-amber) !important; color: #111111 !important; border-color: var(--app-amber) !important; }
+  #appShell main button.bg-tsf-magenta:hover,
+  #appShell main button[class~="bg-[#FFAB00]"]:hover { background: #F0A000 !important; }
+  #appShell main button.bg-asc-navy { background: #111111 !important; color: #FFFFFF !important; }
+  #appShell main button.bg-asc-navy:hover { background: #333333 !important; }
+  #appShell main button.bg-white { background: #FFFFFF !important; color: #333333 !important; border-color: #D9D9D9 !important; }
+  #appShell main button.bg-emerald-50 { background: #F3F6F3 !important; color: #31553B !important; border-color: #DDE7DE !important; }
+
+  /* Tables: quiet headers and readable rows instead of heavy black bands. */
+  #appShell main table { border-collapse: collapse !important; border-spacing: 0 !important; }
+  #appShell main table thead,
+  #appShell main table thead.bg-asc-navy,
+  #appShell main table thead.bg-slate-100,
+  #appShell main table thead.bg-slate-50 { background: #F0F0EF !important; color: #333333 !important; }
+  #appShell main table thead th { background: #F0F0EF !important; color: #444444 !important; font-size: 10px !important; font-weight: 700 !important; letter-spacing: .035em !important; padding-top: 11px !important; padding-bottom: 11px !important; border-bottom: 1px solid #D9D9D9 !important; }
+  #appShell main table thead th.bg-asc-blue { background: #E7E7E7 !important; color: #222222 !important; }
+  #appShell main table tbody td { border-bottom: 1px solid #EEEEEE !important; }
+  #appShell main table tbody tr:hover { background: #FAFAF9 !important; }
+  #appShell main table tfoot { background: #F5F5F4 !important; color: #222222 !important; }
+
+  /* TOTAL dashboard: light overview, subtle metrics and clean tables. */
+  #totalDashboard > div:first-child {
+    background: #FFFFFF !important; color: #111111 !important;
+    border: 1px solid #E5E5E5 !important; border-left: 4px solid var(--app-amber) !important;
+    border-radius: 8px !important; box-shadow: none !important;
+  }
+  #totalDashboard > div:first-child h2 { color: #111111 !important; font-size: 27px !important; }
+  #totalDashboard > div:first-child p { color: #666666 !important; }
+  #totalDashboard > div:first-child p.text-\[\#FFAB00\] { color: #8A6200 !important; }
+  #totalDashboard .portal-kpi, #totalDashboard .portal-kpi-dark {
+    background: #FFFFFF !important; color: #111111 !important;
+    border: 1px solid #E5E5E5 !important; border-top: 1px solid #E5E5E5 !important;
+    border-left: 3px solid var(--app-amber) !important; border-radius: 8px !important; box-shadow: none !important;
+  }
+  #totalDashboard .portal-kpi-dark { border-left-color: var(--app-orange) !important; }
+  #totalDashboard .portal-kpi-dark p, #totalDashboard .portal-kpi-dark .text-white\/45 { color: #666666 !important; }
+  #totalDashboard .portal-kpi-dark .text-\[\#FFAB00\] { color: #755300 !important; }
+  #totalDashboard > div:first-child button:first-child { background: var(--app-amber) !important; color: #111111 !important; border: 1px solid var(--app-amber) !important; }
+  #totalDashboard > div:first-child button:last-child { background: #FFFFFF !important; color: #333333 !important; border: 1px solid #D9D9D9 !important; }
+
+  /* Demo notice and modals. */
+  #appShell .portal-demo-note { background: #F7F7F6 !important; border: 1px solid #E5E5E5 !important; border-left: 3px solid var(--app-orange) !important; color: #555555 !important; border-radius: 5px !important; }
+  #adminModal > div, #spModal > div { background: #FFFFFF !important; border: 1px solid #D9D9D9 !important; border-radius: 8px !important; box-shadow: 0 18px 55px rgba(0,0,0,.14) !important; }
+  #adminModal > div > div:first-child, #spModal > div > div:first-child { background: #FFFFFF !important; color: #111111 !important; border-bottom: 1px solid #E5E5E5 !important; }
+  #adminModal > div > div:first-child h2, #spModal > div > div:first-child h3 { color: #111111 !important; }
+  #adminModal > div > div:first-child p, #spModal > div > div:first-child p { color: #666666 !important; }
+  #adminModal > div > div:first-child button, #spModal > div > div:first-child button { color: #555555 !important; }
+  #adminModal #adminPanelView h3 { color: #222222 !important; }
+  #adminModal #adminPanelView input, #adminModal #adminPanelView textarea { background: #FFFFFF !important; }
+  #appShell .custom-scrollbar::-webkit-scrollbar-thumb { background: #BDBDBD !important; }
+
+  @media (max-width: 850px) {
+    #appShell main { padding: 18px 14px 36px !important; }
+    #appShell header nav { overflow-x: auto; }
+    #appShell header nav button { padding: 11px 10px !important; }
+    #appShell .total-header-brand { min-width: 0; border-right: 0; padding-right: 0; }
+    #appShell .total-header-wordmark { width: 96px; }
+    #tabPanel-2 aside section { padding: 15px !important; }
+  }
+
+
+
+  /* PORTADA APROBADA POR EL USUARIO: proporciones de la referencia visual. */
+  #loginScreen.login-screen {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-height: 100vh !important;
+    padding: 32px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #F1F1F1 !important;
+  }
+  #loginScreen.login-screen > .login-frame {
+    box-sizing: border-box !important;
+    width: min(1420px, calc(100vw - 64px)) !important;
+    max-width: 1420px !important;
+    height: min(784px, calc(100vh - 64px)) !important;
+    min-height: 700px !important;
+    display: grid !important;
+    grid-template-columns: 1.08fr .92fr !important;
+    background: #FFFFFF !important;
+    border: 1px solid #D9D9D9 !important;
+    border-radius: 4px !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+  }
+  #loginScreen.login-screen > .login-frame > .login-brand-panel {
+    box-sizing: border-box !important;
+    min-height: 0 !important;
+    padding: 66px 68px 52px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    background: #FFFFFF !important;
+    border-right: 1px solid #D9D9D9 !important;
+    border-bottom: 0 !important;
+  }
+  #loginScreen.login-screen .login-wordmark {
+    width: 260px !important;
+    max-width: 78% !important;
+    height: auto !important;
+    margin: 0 0 96px !important;
+    object-fit: contain !important;
+    object-position: left center !important;
+  }
+  #loginScreen.login-screen .login-eyebrow {
+    margin: 0 !important;
+    gap: 12px !important;
+    color: #555555 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: .13em !important;
+  }
+  #loginScreen.login-screen .login-eyebrow span {
+    width: 26px !important;
+    height: 3px !important;
+    background: #FF4400 !important;
+  }
+  #loginScreen.login-screen .login-brand-panel h1 {
+    margin: 24px 0 18px !important;
+    color: #000000 !important;
+    font-size: clamp(48px, 4.35vw, 72px) !important;
+    line-height: 1.02 !important;
+    font-weight: 650 !important;
+    letter-spacing: -.045em !important;
+  }
+  #loginScreen.login-screen .login-brand-panel h1 span {
+    color: #D59600 !important;
+  }
+  #loginScreen.login-screen .login-intro {
+    max-width: 510px !important;
+    margin: 0 !important;
+    color: #555555 !important;
+    font-size: 16px !important;
+    line-height: 1.65 !important;
+  }
+  #loginScreen.login-screen .login-brand-footer {
+    display: flex !important;
+    align-items: center !important;
+    gap: 13px !important;
+    margin: 0 !important;
+    color: #222222 !important;
+    font-size: 13px !important;
+    font-weight: 650 !important;
+  }
+  #loginScreen.login-screen .brand-corner {
+    width: 13px !important;
+    height: 13px !important;
+    border-left: 3px solid #FF4400 !important;
+    border-top: 3px solid #FF4400 !important;
+  }
+  #loginScreen.login-screen > .login-frame > .login-access-panel {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    padding: 58px 92px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #F7F7F7 !important;
+  }
+  #loginScreen.login-screen .login-access-content {
+    width: 100% !important;
+    max-width: 470px !important;
+    margin: 0 auto !important;
+  }
+  #loginScreen.login-screen .login-kicker {
+    margin: 0 0 19px !important;
+    color: #8A6200 !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: .14em !important;
+  }
+  #loginScreen.login-screen .login-access-content h2 {
+    margin: 0 !important;
+    color: #000000 !important;
+    font-size: 38px !important;
+    line-height: 1.12 !important;
+    font-weight: 650 !important;
+    letter-spacing: -.04em !important;
+  }
+  #loginScreen.login-screen .login-subtitle {
+    margin: 13px 0 34px !important;
+    color: #666666 !important;
+    font-size: 16px !important;
+    line-height: 1.5 !important;
+  }
+  #loginScreen.login-screen .login-options {
+    display: grid !important;
+    gap: 14px !important;
+  }
+  #loginScreen.login-screen .login-option {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-height: 98px !important;
+    padding: 17px 20px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 16px !important;
+    border: 1px solid #BDBDBD !important;
+    border-radius: 3px !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-align: left !important;
+  }
+  #loginScreen.login-screen .login-option-primary {
+    background: #FFAB00 !important;
+    border-color: #FFAB00 !important;
+  }
+  #loginScreen.login-screen .login-option:hover {
+    border-color: #000000 !important;
+    filter: none !important;
+  }
+  #loginScreen.login-screen .login-option-primary:hover {
+    background: #F5A500 !important;
+  }
+  #loginScreen.login-screen .login-option-code {
+    width: 42px !important;
+    height: 42px !important;
+    flex: 0 0 42px !important;
+    display: grid !important;
+    place-items: center !important;
+    background: #000000 !important;
+    color: #FFFFFF !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+  }
+  #loginScreen.login-screen .login-option-copy { flex: 1 !important; min-width: 0 !important; }
+  #loginScreen.login-screen .login-option-copy strong { display: block !important; font-size: 16px !important; font-weight: 700 !important; color: #000000 !important; }
+  #loginScreen.login-screen .login-option-copy small { display: block !important; margin-top: 6px !important; color: #555555 !important; font-size: 12px !important; line-height: 1.35 !important; }
+  #loginScreen.login-screen .login-option-arrow { color: #000000 !important; font-size: 23px !important; line-height: 1 !important; }
+  #loginScreen.login-screen .login-demo-note {
+    margin-top: 24px !important;
+    padding: 15px 17px !important;
+    border: 0 !important;
+    border-left: 3px solid #FF4400 !important;
+    border-radius: 0 !important;
+    background: #EDEDED !important;
+    color: #444444 !important;
+    font-size: 12px !important;
+    line-height: 1.55 !important;
+  }
+  #loginScreen.login-screen .login-security-note {
+    margin: 23px 0 0 !important;
+    padding-top: 19px !important;
+    border-top: 1px solid #D9D9D9 !important;
+    color: #777777 !important;
+    font-size: 11px !important;
+    line-height: 1.6 !important;
+  }
+  #loginScreen.login-screen .login-frame button { box-shadow: none !important; transform: none !important; }
+  @media (max-width: 1000px) {
+    #loginScreen.login-screen { padding: 18px !important; }
+    #loginScreen.login-screen > .login-frame { width: calc(100vw - 36px) !important; height: auto !important; min-height: 0 !important; grid-template-columns: 1fr !important; }
+    #loginScreen.login-screen > .login-frame > .login-brand-panel { min-height: 470px !important; padding: 42px 38px 34px !important; border-right: 0 !important; border-bottom: 1px solid #D9D9D9 !important; }
+    #loginScreen.login-screen .login-wordmark { width: 220px !important; margin-bottom: 54px !important; }
+    #loginScreen.login-screen .login-brand-panel h1 { font-size: clamp(42px, 7vw, 62px) !important; }
+    #loginScreen.login-screen > .login-frame > .login-access-panel { padding: 42px 38px !important; }
+    #loginScreen.login-screen .login-access-content { max-width: 560px !important; }
+  }
+  @media (max-width: 520px) {
+    #loginScreen.login-screen { padding: 0 !important; align-items: flex-start !important; }
+    #loginScreen.login-screen > .login-frame { width: 100% !important; border-left: 0 !important; border-right: 0 !important; }
+    #loginScreen.login-screen > .login-frame > .login-brand-panel { min-height: 390px !important; padding: 30px 24px 28px !important; }
+    #loginScreen.login-screen .login-wordmark { width: 175px !important; margin-bottom: 42px !important; }
+    #loginScreen.login-screen .login-eyebrow { font-size: 9px !important; letter-spacing: .09em !important; }
+    #loginScreen.login-screen .login-brand-panel h1 { font-size: 42px !important; }
+    #loginScreen.login-screen .login-intro { font-size: 14px !important; }
+    #loginScreen.login-screen > .login-frame > .login-access-panel { padding: 34px 24px !important; }
+    #loginScreen.login-screen .login-access-content h2 { font-size: 32px !important; }
+  }
+
+
+
+  /* Ajuste fino solicitado: misma portada, ligeramente mas compacta. */
+  @media (min-width: 1001px) {
+    #loginScreen.login-screen {
+      padding: 28px !important;
+    }
+    #loginScreen.login-screen > .login-frame {
+      width: min(1360px, calc(100vw - 80px)) !important;
+      height: min(740px, calc(100vh - 72px)) !important;
+      min-height: 0 !important;
+    }
+    #loginScreen.login-screen > .login-frame > .login-brand-panel {
+      padding: 58px 60px 44px !important;
+    }
+    #loginScreen.login-screen .login-wordmark {
+      width: 242px !important;
+      margin-bottom: 82px !important;
+    }
+    #loginScreen.login-screen .login-brand-panel h1 {
+      font-size: clamp(45px, 4.1vw, 66px) !important;
+      margin: 22px 0 16px !important;
+    }
+    #loginScreen.login-screen .login-intro {
+      max-width: 480px !important;
+      font-size: 15.5px !important;
+      line-height: 1.6 !important;
+    }
+    #loginScreen.login-screen .login-brand-footer {
+      font-size: 12.5px !important;
+    }
+    #loginScreen.login-screen > .login-frame > .login-access-panel {
+      padding: 50px 76px !important;
+    }
+    #loginScreen.login-screen .login-access-content {
+      max-width: 445px !important;
+    }
+    #loginScreen.login-screen .login-access-content h2 {
+      font-size: 36px !important;
+    }
+    #loginScreen.login-screen .login-subtitle {
+      margin: 12px 0 29px !important;
+      font-size: 15px !important;
+    }
+    #loginScreen.login-screen .login-option {
+      min-height: 90px !important;
+      padding: 15px 18px !important;
+      gap: 14px !important;
+    }
+    #loginScreen.login-screen .login-option-code {
+      width: 40px !important;
+      height: 40px !important;
+      flex-basis: 40px !important;
+    }
+    #loginScreen.login-screen .login-option-copy strong {
+      font-size: 15.5px !important;
+    }
+    #loginScreen.login-screen .login-option-copy small {
+      font-size: 11.5px !important;
+      margin-top: 5px !important;
+    }
+    #loginScreen.login-screen .login-demo-note {
+      margin-top: 21px !important;
+      padding: 13px 15px !important;
+    }
+    #loginScreen.login-screen .login-security-note {
+      margin-top: 20px !important;
+      padding-top: 16px !important;
+    }
+  }
+
+
+
+  /* PORTADA FINAL: tarjeta más compacta y acceso directo a cada entorno. */
+  #loginScreen.login-screen {
+    min-height: 100vh !important;
+    min-height: 100svh !important;
+    padding: 22px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    background: #F1F1F1 !important;
+  }
+  #loginScreen .login-frame {
+    width: min(1080px, calc(100vw - 44px)) !important;
+    min-height: 0 !important;
+    height: min(560px, calc(100svh - 44px)) !important;
+    grid-template-columns: 1.08fr .92fr !important;
+    border-radius: 4px !important;
+    box-shadow: none !important;
+  }
+  #loginScreen .login-brand-panel {
+    min-height: 0 !important;
+    padding: 38px 42px 30px !important;
+  }
+  #loginScreen .login-wordmark {
+    width: 184px !important;
+    max-width: 70% !important;
+    margin-bottom: 52px !important;
+  }
+  #loginScreen .login-eyebrow {
+    font-size: 10px !important;
+    letter-spacing: .11em !important;
+  }
+  #loginScreen .login-brand-panel h1 {
+    margin: 20px 0 13px !important;
+    font-size: clamp(36px, 3.7vw, 49px) !important;
+    line-height: 1.04 !important;
+  }
+  #loginScreen .login-intro {
+    max-width: 390px !important;
+    font-size: 14px !important;
+    line-height: 1.55 !important;
+  }
+  #loginScreen .login-brand-footer {
+    font-size: 12px !important;
+  }
+  #loginScreen .login-access-panel {
+    padding: 36px 38px !important;
+  }
+  #loginScreen .login-access-content {
+    max-width: 360px !important;
+  }
+  #loginScreen .login-kicker {
+    margin-bottom: 14px !important;
+    font-size: 10px !important;
+  }
+  #loginScreen .login-access-content h2 {
+    font-size: 30px !important;
+  }
+  #loginScreen .login-subtitle {
+    margin: 10px 0 23px !important;
+    font-size: 14px !important;
+  }
+  #loginScreen .login-options { gap: 10px !important; }
+  #loginScreen .login-option {
+    min-height: 70px !important;
+    padding: 12px 14px !important;
+    gap: 12px !important;
+  }
+  #loginScreen .login-option-code {
+    width: 34px !important;
+    height: 34px !important;
+    flex-basis: 34px !important;
+  }
+  #loginScreen .login-option-copy strong { font-size: 14px !important; }
+  #loginScreen .login-option-copy small { font-size: 10.5px !important; margin-top: 3px !important; }
+  #loginScreen .login-demo-note {
+    margin-top: 18px !important;
+    padding: 11px 13px !important;
+    font-size: 11px !important;
+  }
+  #loginScreen .login-security-note {
+    margin-top: 15px !important;
+    padding-top: 13px !important;
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  @media (max-width: 850px) {
+    #loginScreen.login-screen { overflow: auto !important; padding: 14px !important; }
+    #loginScreen .login-frame {
+      width: min(620px, calc(100vw - 28px)) !important;
+      height: auto !important;
+      min-height: 0 !important;
+      grid-template-columns: 1fr !important;
+    }
+    #loginScreen .login-brand-panel {
+      min-height: 300px !important;
+      padding: 28px 28px 24px !important;
+    }
+    #loginScreen .login-wordmark { width: 155px !important; margin-bottom: 32px !important; }
+    #loginScreen .login-brand-panel h1 { font-size: clamp(34px, 8vw, 44px) !important; }
+    #loginScreen .login-access-panel { padding: 28px !important; }
+    #loginScreen .login-brand-footer { margin-top: 30px !important; }
+  }
+  @media (max-height: 620px) and (min-width: 851px) {
+    #loginScreen .login-frame { height: calc(100svh - 28px) !important; }
+    #loginScreen .login-brand-panel { padding-top: 24px !important; padding-bottom: 22px !important; }
+    #loginScreen .login-wordmark { width: 155px !important; margin-bottom: 26px !important; }
+    #loginScreen .login-brand-panel h1 { font-size: 38px !important; margin: 12px 0 !important; }
+    #loginScreen .login-access-panel { padding-top: 22px !important; padding-bottom: 22px !important; }
+    #loginScreen .login-demo-note { margin-top: 12px !important; }
+    #loginScreen .login-security-note { margin-top: 10px !important; padding-top: 9px !important; }
+  }
+
+
+
+  /* Portada: proporciones de la referencia aprobada (aprox. 1192 x 658 px). */
+  @media (min-width: 1001px) {
+    html, body { min-height: 100%; }
+    body:has(#loginScreen:not(.hidden)) { overflow: hidden !important; }
+    #loginScreen.login-screen {
+      box-sizing: border-box !important;
+      width: 100% !important;
+      height: 100svh !important;
+      min-height: 100svh !important;
+      padding: 24px 32px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      overflow: hidden !important;
+      background: #F1F1F1 !important;
+    }
+    #loginScreen.login-screen > .login-frame {
+      box-sizing: border-box !important;
+      width: min(1192px, calc(100vw - 80px)) !important;
+      height: min(658px, calc(100svh - 48px)) !important;
+      min-height: 0 !important;
+      grid-template-columns: 1.08fr .92fr !important;
+      margin: 0 auto !important;
+      border-radius: 4px !important;
+      box-shadow: none !important;
+    }
+    #loginScreen .login-brand-panel {
+      box-sizing: border-box !important;
+      min-height: 0 !important;
+      padding: 58px 60px 44px !important;
+    }
+    #loginScreen .login-wordmark {
+      width: 220px !important;
+      max-width: 76% !important;
+      margin: 0 0 76px !important;
+    }
+    #loginScreen .login-eyebrow {
+      font-size: 11px !important;
+      letter-spacing: .12em !important;
+      gap: 10px !important;
+    }
+    #loginScreen .login-brand-panel h1 {
+      margin: 24px 0 16px !important;
+      font-size: clamp(48px, 3.25vw, 62px) !important;
+      line-height: 1.02 !important;
+      letter-spacing: -.045em !important;
+    }
+    #loginScreen .login-intro {
+      max-width: 470px !important;
+      font-size: 16px !important;
+      line-height: 1.62 !important;
+    }
+    #loginScreen .login-brand-footer { font-size: 13px !important; }
+    #loginScreen .login-access-panel {
+      box-sizing: border-box !important;
+      min-width: 0 !important;
+      padding: 48px 76px !important;
+    }
+    #loginScreen .login-access-content {
+      width: 100% !important;
+      max-width: 395px !important;
+    }
+    #loginScreen .login-kicker {
+      margin: 0 0 17px !important;
+      font-size: 11px !important;
+      letter-spacing: .14em !important;
+    }
+    #loginScreen .login-access-content h2 { font-size: 36px !important; }
+    #loginScreen .login-subtitle {
+      margin: 12px 0 27px !important;
+      font-size: 15px !important;
+    }
+    #loginScreen .login-options { gap: 12px !important; }
+    #loginScreen .login-option {
+      min-height: 82px !important;
+      padding: 14px 16px !important;
+      gap: 14px !important;
+    }
+    #loginScreen .login-option-code {
+      width: 38px !important;
+      height: 38px !important;
+      flex-basis: 38px !important;
+    }
+    #loginScreen .login-option-copy strong { font-size: 15.5px !important; }
+    #loginScreen .login-option-copy small { font-size: 11.5px !important; margin-top: 5px !important; }
+    #loginScreen .login-demo-note {
+      margin-top: 21px !important;
+      padding: 13px 15px !important;
+      font-size: 11.5px !important;
+    }
+    #loginScreen .login-security-note {
+      margin-top: 19px !important;
+      padding-top: 15px !important;
+      font-size: 10.5px !important;
+    }
+  }
+  @media (max-width: 1000px) {
+    body:has(#loginScreen:not(.hidden)) { overflow: auto !important; }
+    #loginScreen.login-screen {
+      box-sizing: border-box !important;
+      min-height: 100svh !important;
+      height: auto !important;
+      padding: 18px !important;
+    }
+    #loginScreen.login-screen > .login-frame {
+      width: min(720px, calc(100vw - 36px)) !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+  }
