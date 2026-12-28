@@ -1295,3 +1295,6 @@
       min-height: 0 !important;
     }
   }
+
+/* La regla de acceso usa display:flex !important y anulaba .hidden: tras ingresar, el acceso seguia en pantalla. */
+#loginScreen.login-screen.hidden { display: none !important; }

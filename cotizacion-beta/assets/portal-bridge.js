@@ -38,6 +38,15 @@ window.PORTAL_EXTERNO = true;
     return { estado: "pendiente" };       // AWS no respondio a tiempo: el comando sigue en cola
   }
 
+  // El aviso (#toastBanner) vive dentro de #appShell, oculto durante el acceso: mientras se ve el acceso, se muestra bajo el formulario.
+  var avisoOriginal = window.showToast, hogar = $("toastBanner").parentNode, siguiente = $("toastBanner").nextSibling;
+  window.showToast = function () {
+    var b = $("toastBanner"), f = $("portalLoginForm");
+    if (f && !$("loginScreen").classList.contains("hidden")) { f.parentNode.insertBefore(b, f.nextSibling); }
+    else if (b.parentNode !== hogar) { hogar.insertBefore(b, siguiente); }
+    return avisoOriginal.apply(this, arguments);
+  };
+
   // ---- acceso real --------------------------------------------------------------------------------------------
   function prepararFormulario() {
     var e = $("portalLoginEmail");
