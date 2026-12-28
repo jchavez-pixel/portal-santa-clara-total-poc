@@ -7,6 +7,11 @@ window.PORTAL_EXTERNO = true;
   "use strict";
   var BASE = "https://jlcwxjstxpzrhjgokfwj.supabase.co", DOMINIO = "@accesos.totalsf.com.pe";
   var sesion = null;        // { token, role, company, workerCode, displayName }
+  // Cada sesion tiene su "generacion" y su AbortController: al cerrar sesion se cancelan las consultas en vuelo y se ignora todo lo que responda despues.
+  // Las solicitudes YA entregadas a Supabase no se tocan (siguen en la cola y se recuperan al volver a entrar).
+  var gen = 0, abortador = new AbortController();
+  function cancelar() { gen++; try { abortador.abort(); } catch (e) { /* nada */ } abortador = new AbortController(); }
+  var silencio = function (e) { return !!e && e.message === "cancelado"; };
   var uuid = function () { if (crypto.randomUUID) { return crypto.randomUUID(); } var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; var h = Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20); };
   var $ = function (id) { return document.getElementById(id); };
   var esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -15,8 +20,9 @@ window.PORTAL_EXTERNO = true;
     var h = { "apikey": (window.SUPERVISOR_CONFIG || {}).SUPABASE_PUBLISHABLE_KEY || "", "Content-Type": "application/json" };
     if (token || (sesion && sesion.token)) { h["Authorization"] = "Bearer " + (token || sesion.token); }
     if (prefer) { h["Prefer"] = prefer; }
-    return fetch(BASE + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, credentials: "omit", cache: "no-store" })
-      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; } return { status: r.status, body: j }; }); });
+    return fetch(BASE + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, credentials: "omit", cache: "no-store", signal: abortador.signal })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; } return { status: r.status, body: j }; }); })
+      .catch(function (e) { if (e && e.name === "AbortError") { throw new Error("cancelado"); } throw e; });
   }
 
   // Envia un comando y espera su resultado (AWS lo procesa). Devuelve {estado, resultado, codigo, mensaje}.
@@ -25,10 +31,10 @@ window.PORTAL_EXTERNO = true;
     if (r.status === 401) { throw new Error("sesion"); }
     if (r.status === 409) { return { estado: "duplicado" }; }
     if (r.status !== 201) { throw new Error("envio_" + r.status); }
-    var id = r.body[0].id, fin = Date.now() + (tope || 30000), tk0 = sesion && sesion.token;
+    var id = r.body[0].id, fin = Date.now() + (tope || 30000), tk0 = sesion && sesion.token, g0 = gen;
     while (Date.now() < fin) {
       await esperar(1500);
-      if (!sesion || sesion.token !== tk0) { throw new Error("sesion"); }       // se cerro la sesion: ya no se consulta
+      if (g0 !== gen || !sesion || sesion.token !== tk0) { throw new Error("cancelado"); }       // se cerro la sesion: ya no se consulta
       var g = await api("GET", "/rest/v1/bridge_commands?id=eq." + encodeURIComponent(id) + "&select=status,result,error_code,error_message");
       if (g.status === 401) { throw new Error("sesion"); }
       var c = g.body && g.body[0];
@@ -77,6 +83,7 @@ window.PORTAL_EXTERNO = true;
       showToast("Acceso verificado: " + (sesion.displayName || sesion.role) + ".", "success");
       if (sesion.role === "worker") { recuperar(); }
     } catch (err) {
+      if (silencio(err)) { return; }
       sesion = null; showToast(err.message === "sesion" ? "Sesión no válida." : "Sin conexión con el puente.", "warning");
     }
   }
@@ -91,13 +98,42 @@ window.PORTAL_EXTERNO = true;
       if (st) { Array.prototype.forEach.call(st.options, function (o) { if (o.value !== "Borrador" && o.value !== "Enviada al Cliente") { o.disabled = true; o.hidden = true; } }); }
     }
   }
+  // ---- cierre de sesion: nada de la sesion anterior queda en la pestana -------------------------------------------------
+  var sinEnviar = function () { return Object.keys(envios).map(function (k) { return envios[k]; }).filter(function (e) { return e.estado === "pendiente" && e.cuerpo && !e.id; }); };
+  function limpiarMemoria() {
+    envios = {}; porCodigo = {}; edicion = null; abriendo = false; vigilando = false; ultimoRefresco = 0;
+    hist = { items: [], total: 0, next: null, cargado: false, cargando: false, aviso: "", cargas: 0 };
+    try {
+      state.savedQuotes = []; state.prepayments = []; state.nextPrepaymentId = 1;
+      state.baseSchedule = []; state.lastSchedule = []; state.lastTotals = {}; state.lastSummary = {};
+      ["clientRucInput", "clientNameInput", "clientContactInput", "clientPhoneInput", "clientEmailInput", "executiveInput", "sellerCodeInput", "savedSearchInput"].forEach(function (i) { var x = $(i); if (x) { x.value = ""; x.readOnly = false; } });
+      var hoy = new Date(), iso = hoy.getFullYear() + "-" + ("0" + (hoy.getMonth() + 1)).slice(-2) + "-" + ("0" + hoy.getDate()).slice(-2);
+      ["quoteDateInput", "startDateInput"].forEach(function (i) { var x = $(i); if (x) { x.value = iso; } });
+      aplicarPredeterminados();                         // flota, tasas, plazo... otra vez los de la configuracion ficticia vigente
+      var sct = $("clientSectorSelect"); if (sct) { sct.selectedIndex = 0; }
+      var est = $("quoteCommercialStatus"); if (est) { est.value = "Borrador"; Array.prototype.forEach.call(est.options, function (o) { o.disabled = false; o.hidden = false; }); }
+      renderPrepaymentsList(); autoAdjustFirstDueDate(); recalculateAssetsAndSync(); recalculate();
+      state.codeEdited = false; var cod = $("quoteCodeInput"); if (cod) { cod.value = newQuoteCode(); }
+      syncHeaderMeta(); renderProposalDocument(); renderSavedQuotesList();
+    } catch (e) { /* la recarga de la pagina (abajo) deja todo en blanco de todos modos */ }
+    var tb = $("savedQuotesTableBody"); if (tb) { tb.innerHTML = ""; }
+    var bd = $("roleBadge"); if (bd) { bd.textContent = "SANTA CLARA"; }
+    var hs = $("historialEstado"); if (hs) { hs.textContent = ""; }
+  }
   var salirOriginal = window.logoutPortal;
   window.logoutPortal = function () {
-    var t = sesion && sesion.token; sesion = null; envios = {}; porCodigo = {}; edicion = null; hist = { items: [], total: 0, next: null, cargado: false, cargando: false, aviso: "", cargas: 0 };
-    if (t) { api("POST", "/auth/v1/logout?scope=local", null, null, t).catch(function () {}); }
-    ["executiveInput", "sellerCodeInput"].forEach(function (i) { var x = $(i); if (x) { x.readOnly = false; } });
-    return salirOriginal.apply(this, arguments);
+    if (sesion) {
+      var sin = sinEnviar();     // lo que AUN no llego a Supabase solo existe en esta pestana: se avisa antes de perderlo
+      if (sin.length && !window.confirm("Hay " + sin.length + " cotización(es) que todavía no llegaron al servidor de TOTAL (sin conexión). Si cierra la sesión se perderán. ¿Cerrar la sesión de todos modos?")) { return; }
+      var t = sesion.token; cancelar(); sesion = null;
+      if (t) { try { fetch(BASE + "/auth/v1/logout?scope=local", { method: "POST", headers: { "apikey": (window.SUPERVISOR_CONFIG || {}).SUPABASE_PUBLISHABLE_KEY || "", "Authorization": "Bearer " + t }, keepalive: true, credentials: "omit" }).catch(function () {}); } catch (e) { /* nada */ } }
+    }
+    limpiarMemoria();
+    var r = salirOriginal.apply(this, arguments);
+    if (!window.__PRUEBA_NO_RELOAD__) { location.reload(); }     // la memoria de la pestana queda vacia por construccion; el indicador solo existe para las pruebas
+    return r;
   };
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted && sesion) { location.reload(); } });   // «Atras» desde la cache del navegador: no mostrar una sesion cerrada
   window.submitPortalLogin = iniciar;
   var enterOriginal = window.enterPortal;      // aplicar identidad tambien en el re-ingreso
   window.enterPortal = function (role) { var r = enterOriginal.apply(this, arguments); aplicarIdentidad(); return r; };
@@ -177,7 +213,9 @@ window.PORTAL_EXTERNO = true;
   }
   // Trae los quote.save del propio usuario (la RLS ya los limita) y actualiza/recupera envios. Devuelve cuantos cambiaron a «guardada».
   async function sincronizar() {
+    var g0 = gen;
     var g = await api("GET", "/rest/v1/bridge_commands?command_type=eq.quote.save&select=id,idempotency_key,status,result,error_code,error_message,created_at,payload&order=created_at.desc&limit=30");
+    if (g0 !== gen) { throw new Error("cancelado"); }
     if (g.status === 401) { throw new Error("sesion"); }
     if (g.status !== 200 || !Array.isArray(g.body)) { return 0; }
     var guardadas = 0, limite = Date.now() - 86400000;
@@ -197,37 +235,40 @@ window.PORTAL_EXTERNO = true;
   }
   // Bucle ligero mientras haya envios en curso: reintenta (misma clave) los que no llegaron a la cola y actualiza estados hasta que AWS responda.
   async function vigilar() {
-    if (vigilando) { return; } vigilando = true; var vuelta = 0;
+    if (vigilando) { return; } vigilando = true; var vuelta = 0, g0 = gen;
     try {
-      while (sesion && Object.keys(envios).some(function (k) { return activo(envios[k]); })) {
+      while (g0 === gen && sesion && Object.keys(envios).some(function (k) { return activo(envios[k]); })) {
         var claves = Object.keys(envios);
         for (var i = 0; i < claves.length; i++) {
           var e = envios[claves[i]];
           if (activo(e) && e.cuerpo && !e.id) {        // el envio no llego a encolarse: se reintenta con SU clave
-            try { var s = await encolar("quote.save", e.cuerpo, e.clave); aplicar(e, s); e.error = ""; } catch (err) { if (err.message === "sesion") { throw err; } e.error = "sin conexión; se reintentará"; }
+            try { var s = await encolar("quote.save", e.cuerpo, e.clave); if (g0 !== gen) { return; } aplicar(e, s); e.error = ""; } catch (err) { if (err.message === "sesion" || silencio(err)) { throw err; } e.error = "sin conexión; se reintentará"; }
           }
         }
         var guardadas = 0;
-        try { guardadas = await sincronizar(); } catch (err) { if (err.message === "sesion") { throw err; } }
+        try { guardadas = await sincronizar(); } catch (err) { if (err.message === "sesion" || silencio(err)) { throw err; } }
         pintar();
         if (guardadas) { cargarHistorial(true); }
         if (++vuelta > 150) { break; }                 // ~15 min: despues se reanuda al guardar de nuevo o con «Actualizar»
         await esperar(vuelta < 10 ? 2000 : 6000);
       }
-    } catch (err) { showToast("La sesión caducó: ingrese de nuevo para ver el estado de sus envíos.", "warning"); }
-    finally { vigilando = false; pintar(); }
+    } catch (err) { if (!silencio(err)) { showToast("La sesión caducó: pulse «Salir» e ingrese de nuevo para ver el estado de sus envíos.", "warning"); } }
+    finally { if (g0 === gen) { vigilando = false; pintar(); } }
   }
   async function cargarHistorial(reiniciar) {
     if (!sesion || sesion.role !== "worker" || hist.cargando) { return; }
-    hist.cargando = true; hist.aviso = "Consultando AWS…"; pintar();
+    hist.cargando = true; hist.aviso = "Consultando AWS…"; pintar(); var g0 = gen;
     try {
       var off = reiniciar ? 0 : (hist.next || 0);
       var r = await comando("quote.list", { offset: off, limit: 8 }, null, 40000);
-      if (r.estado === "done") {
+      if (g0 !== gen) { return; }
+      // resultado ya expirado en Supabase (retencion temporal): AWS conserva el original
+      if (r.estado === "done" && (!r.resultado || r.resultado.purgado)) { hist.aviso = "El resultado ya expiró en el servidor; pulse «Actualizar»."; }
+      else if (r.estado === "done") {
         var x = r.resultado; hist.items = reiniciar ? x.items : hist.items.concat(x.items); hist.total = x.total; hist.next = x.next; hist.cargado = true; hist.aviso = ""; if (reiniciar) { hist.cargas++; }
       } else if (r.estado === "pendiente") { hist.aviso = "AWS aún no responde; pulse «Actualizar» más tarde."; }
       else { hist.aviso = "No se pudo cargar el historial (" + (r.codigo || r.estado) + ")."; }
-    } catch (err) { hist.aviso = err.message === "sesion" ? "Sesión caducada." : (/^envio_/.test(err.message) ? "El servidor aún no admite la consulta de historial (" + err.message.slice(6) + ")." : "Sin conexión con el puente."); }
+    } catch (err) { if (silencio(err)) { return; } hist.aviso = err.message === "sesion" ? "Sesión caducada." : (/^envio_/.test(err.message) ? "El servidor aún no admite la consulta de historial (" + err.message.slice(6) + ")." : "Sin conexión con el puente."); }
     hist.cargando = false; pintar();
   }
   window.refrescarHistorial = function () {
@@ -236,7 +277,9 @@ window.PORTAL_EXTERNO = true;
   };
   window.cargarMasHistorial = function () { if (hist.next !== null) { cargarHistorial(false); } };
   async function recuperar() {         // al entrar: lo pendiente de la cola + historial
-    try { await sincronizar(); } catch (err) { /* se informa en el historial */ }
+    var g0 = gen;
+    try { await sincronizar(); } catch (err) { if (silencio(err)) { return; } }
+    if (g0 !== gen) { return; }
     vigilar(); await cargarHistorial(true);
   }
 
@@ -295,6 +338,7 @@ window.PORTAL_EXTERNO = true;
       var r = await comando("quote.get", { code: code, part: i }, null, 40000);
       if (r.estado === "pendiente") { throw new Error("pendiente"); }
       if (r.estado !== "done") { throw new Error("rechazo:" + (r.mensaje || r.codigo || r.estado)); }
+      if (!r.resultado || r.resultado.purgado) { throw new Error("expirado"); }
       meta = r.resultado; partes.push(meta.data); i++;
     } while (i < meta.parts);
     var bin = atob(partes.join("")), bytes = new Uint8Array(bin.length);
@@ -334,9 +378,11 @@ window.PORTAL_EXTERNO = true;
     if (!sesion || sesion.role !== "worker" || abriendo) { return; }
     var k = porCodigo[code]; if (k && envios[k] && activo(envios[k])) { showToast("Hay un envío en curso de " + code + "; espere a que AWS responda.", "info"); return; }
     abriendo = true; showToast("Consultando " + code + " en AWS…", "info");
-    try { var x = await leerGuardada(code); cargarEnFormulario(x.doc, x.meta); }
+    var g0 = gen;
+    try { var x = await leerGuardada(code); if (g0 !== gen) { return; } cargarEnFormulario(x.doc, x.meta); }
     catch (err) {
-      var m = err.message || ""; showToast(m === "pendiente" ? "AWS aún no responde; vuelva a intentarlo en unos segundos." : m === "cambio" ? "La cotización cambió mientras se leía; vuelva a abrirla." :
+      if (silencio(err)) { return; }
+      var m = err.message || ""; showToast(m === "pendiente" ? "AWS aún no responde; vuelva a intentarlo en unos segundos." : m === "cambio" ? "La cotización cambió mientras se leía; vuelva a abrirla." : m === "expirado" ? "El resultado expiró en el servidor; vuelva a abrirla." :
         m === "sesion" ? "Sesión caducada." : /^envio_/.test(m) ? "El servidor aún no admite abrir cotizaciones (" + m.slice(6) + ")." : m.indexOf("rechazo:") === 0 ? "AWS no pudo abrirla: " + m.slice(8) : "No se pudo abrir la cotización.", "warning");
     }
     abriendo = false;
@@ -366,9 +412,10 @@ window.PORTAL_EXTERNO = true;
     await guardarOriginal.apply(this, arguments);                       // conserva el borrador en memoria y sus avisos
     var clave = uuid(); e = envios[clave] = { clave: clave, code: obj.code, huella: huella, cuerpo: cuerpo, id: null, estado: "pendiente", resultado: null, error: "" }; porCodigo[obj.code] = clave;
     try {
-      var s = await encolar("quote.save", cuerpo, clave); aplicar(e, s);
+      var g0 = gen, s = await encolar("quote.save", cuerpo, clave); if (g0 !== gen) { return; } aplicar(e, s);
       showToast("Enviando " + obj.code + " a AWS: pendiente de proceso…", "info");
     } catch (err) {
+      if (silencio(err)) { return; }
       if (err.message === "sesion") { e.error = "sesión caducada"; showToast("La sesión caducó: ingrese de nuevo para enviar.", "warning"); }
       else { e.error = "sin conexión; se reintentará"; showToast("Sin conexión con el puente: la cotización queda pendiente y se reintentará sola, sin duplicarse.", "warning"); }
     }
