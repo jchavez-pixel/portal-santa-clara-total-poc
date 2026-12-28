@@ -669,10 +669,10 @@
             </div>
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <h2 class="font-display text-base font-extrabold text-slate-900">Mis cotizaciones (esta sesión)</h2>
+                <h2 class="font-display text-base font-extrabold text-slate-900">Mis cotizaciones</h2>
               </div>
               <p class="text-xs text-slate-600 mt-1">
-                Las cotizaciones se guardan en los servidores de TOTAL al pulsar «Guardar». Este navegador no conserva datos de clientes: al cerrar la pestaña, los borradores no enviados se pierden.
+                Sus cotizaciones guardadas en los servidores de TOTAL (solo las suyas) y el estado de cada envío. Este navegador no conserva datos de clientes: los envíos en curso se recuperan solos al volver a ingresar.
               </p>
             </div>
           </div>
@@ -687,9 +687,7 @@
 
         <div class="p-4 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-            <span>Pendientes de envío: <strong id="spPendingCount" class="text-amber-700">0</strong></span>
-            <span class="text-slate-300">|</span>
-            <span>Sincronizados: <strong id="spSyncedCount" class="text-emerald-700">0</strong></span>
+            <span>En curso: <strong id="spPendingCount" class="text-amber-700">0</strong></span><span class="text-slate-300">|</span><span>Guardadas: <strong id="spSyncedCount" class="text-emerald-700">0</strong></span><span class="text-slate-300">|</span><span>Rechazadas: <strong id="remoteRejectedCount" class="text-red-700">0</strong></span><button type="button" id="btnHistorialRefrescar" data-on-click="refrescarHistorial()" class="ml-2 px-2.5 py-1 text-[11px] font-bold bg-white border border-slate-200 rounded-lg hover:bg-slate-100">Actualizar</button><span id="historialEstado" class="text-[11px] text-slate-500" role="status" aria-live="polite"></span>
           </div>
           <input type="text" id="savedSearchInput" placeholder="Buscar por código, RUC, empresa o modelo Isuzu..." data-on-input="renderSavedQuotesList()" class="sm:w-80 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl"/>
         </div>
@@ -711,6 +709,7 @@
             <tbody id="savedQuotesTableBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+<div class="p-3 text-center border-t border-slate-100"><button type="button" id="btnHistorialMas" hidden data-on-click="cargarMasHistorial()" class="px-4 py-1.5 text-xs font-bold bg-white border border-slate-200 rounded-lg hover:bg-slate-100">Cargar más</button></div>
       </section>
 
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">

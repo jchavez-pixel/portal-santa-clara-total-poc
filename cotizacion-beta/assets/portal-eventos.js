@@ -3,7 +3,7 @@
  * archivo ejecuta SOLO llamadas a funciones globales permitidas, con argumentos literales (numero, 'texto'), this, this.value, event. */
 (function () {
   "use strict";
-  var PERMITIDAS = ["addAssetRow", "addPrepaymentRow", "autoAdjustFirstDueDate", "createNewQuote", "exportToCSV", "hideToast", "logoutPortal", "printProposal", "recalculate", "recalculateAssetsAndSync", "removeAssetRow", "removePrepayment", "renderSavedQuotesList", "saveAndSyncQuote", "setCurrency", "setOperationType", "submitPortalLogin", "switchTab", "syncAndGoToSimulator", "syncFromTab1Values", "syncHeaderMeta", "toggleGpsBillingMode", "togglePortalPassword", "updateAsset", "updatePrepayment"];
+  var PERMITIDAS = ["addAssetRow", "addPrepaymentRow", "autoAdjustFirstDueDate", "cargarMasHistorial", "createNewQuote", "exportToCSV", "hideToast", "logoutPortal", "printProposal", "recalculate", "recalculateAssetsAndSync", "refrescarHistorial", "removeAssetRow", "removePrepayment", "renderSavedQuotesList", "saveAndSyncQuote", "setCurrency", "setOperationType", "submitPortalLogin", "switchTab", "syncAndGoToSimulator", "syncFromTab1Values", "syncHeaderMeta", "toggleGpsBillingMode", "togglePortalPassword", "updateAsset", "updatePrepayment"];
   var EVENTOS = ["click", "change", "input", "submit"];
   function partir(s, sep) {                       // divide por `sep` fuera de comillas simples
     var out = [], cur = "", q = false, i, c;
