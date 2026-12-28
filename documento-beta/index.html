@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://jlcwxjstxpzrhjgokfwj.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Santa Clara – Documento PDF ficticio (prueba)</title>
+<script src="../supervisor-beta/config.js"></script>
+<style>body{font:15px system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#1b2430}
+label{display:block;margin:.6rem 0 .2rem;font-weight:600}input{width:100%;padding:.5rem;box-sizing:border-box}
+button{margin:.8rem .5rem 0 0;padding:.55rem 1rem}pre{background:#f3f5f7;padding:.8rem;overflow:auto;border-radius:6px;white-space:pre-wrap}
+.ok{color:#116a3b}.err{color:#a3262a}.aviso{background:#fff7db;border:1px solid #e6c84a;padding:.6rem .8rem;border-radius:6px;font-size:13px}</style></head><body>
+<h1>Documento PDF (prueba)</h1>
+<p class="aviso">Piloto con <b>datos ficticios</b>. La página genera un PDF de ejemplo (no permite elegir archivos), lo sube al almacenamiento temporal de Supabase y avisa a AWS. AWS lo descarga, verifica el SHA-256 y lo guarda. El original <b>no se borra</b> de Supabase.</p>
+<label for="e">Identificador</label><input id="e" autocomplete="off">
+<label for="p">Contraseña (no se guarda)</label><input id="p" type="password" autocomplete="current-password">
+<button id="login">Iniciar sesión</button><button id="out" disabled>Cerrar sesión</button>
+<label for="r">Código de la operación ya registrada</label><input id="r" value="SC-OP-20261228-AEC466A6" autocomplete="off" maxlength="30">
+<button id="subir" disabled>Generar PDF ficticio, subir y notificar</button>
+<button id="rep" disabled>Reenviar aviso con la misma clave</button><button id="otra" disabled>Avisar de nuevo (otra clave, mismo PDF)</button>
+<pre id="log" aria-live="polite">Sin actividad.</pre>
+<script>
+"use strict";
+var BASE = "https://jlcwxjstxpzrhjgokfwj.supabase.co", BUCKET = "santa-clara-bridge", token = null, uid = null, ult = null;
+var $ = function (id) { return document.getElementById(id); };
+function log(msg, cls) { var l = $("log"); if (l.textContent === "Sin actividad.") { l.textContent = ""; }
+  var s = document.createElement("span"); s.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n"; if (cls) { s.className = cls; } l.appendChild(s); }
+function detalle(b) { if (!b || typeof b !== "object") { return ""; } return " \u2013 " + [b.code, b.error, b.statusCode, b.message, b.hint].filter(Boolean).join(" | ").slice(0, 300); }   // error real, solo texto
+function hdr(extra) { var h = { "apikey": (window.SUPERVISOR_CONFIG || {}).SUPABASE_PUBLISHABLE_KEY || "" }; if (token) { h["Authorization"] = "Bearer " + token; } for (var k in extra) { h[k] = extra[k]; } return h; }
+function api(method, path, body, extra, raw) {
+  var h = hdr(extra || {}); if (!raw && body) { h["Content-Type"] = "application/json"; }
+  return fetch(BASE + path, { method: method, headers: h, body: raw ? body : (body ? JSON.stringify(body) : undefined), credentials: "omit", cache: "no-store" })
+    .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; } return { status: r.status, body: j }; }); });
+}
+function habilitar(on) { $("out").disabled = !on; $("subir").disabled = !on; $("rep").disabled = !on || !ult; $("otra").disabled = !on || !ult; }
+function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+function crearPdf(nonce) {            // PDF m\u00ednimo v\u00e1lido y ficticio; tama\u00f1o y SHA-256 distintos en cada generaci\u00f3n
+  var txt = "DOCUMENTO FICTICIO DE PRUEBA " + nonce, cont = "BT /F1 12 Tf 20 70 Td (" + txt + ") Tj ET", partes = [], offs = [];
+  var obj = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 360 144]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    "<</Length " + cont.length + ">>\nstream\n" + cont + "\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  var s = "%PDF-1.4\n"; obj.forEach(function (o, i) { offs.push(s.length); s += (i + 1) + " 0 obj\n" + o + "\nendobj\n"; });
+  var x = s.length; s += "xref\n0 " + (obj.length + 1) + "\n0000000000 65535 f \n"; offs.forEach(function (o) { s += ("0000000000" + o).slice(-10) + " 00000 n \n"; });
+  s += "trailer\n<</Size " + (obj.length + 1) + "/Root 1 0 R>>\nstartxref\n" + x + "\n%%EOF\n"; return new TextEncoder().encode(s);
+}
+$("login").onclick = function () {
+  api("POST", "/auth/v1/token?grant_type=password", { email: $("e").value.trim().toLowerCase() + "@accesos.totalsf.com.pe", password: $("p").value }).then(function (r) {
+    $("p").value = "";
+    if (r.status !== 200) { log("No se pudo iniciar sesi\u00f3n (HTTP " + r.status + ")", "err"); return; }
+    token = r.body.access_token; uid = r.body.user.id; habilitar(true); log("Sesi\u00f3n iniciada.", "ok");
+  }).catch(function () { log("Sin conexi\u00f3n con Supabase.", "err"); });
+};
+function avisar(clave, payload) {
+  log("3. Avisando a AWS (clave " + clave.slice(0, 8) + "\u2026)\u2026");
+  api("POST", "/rest/v1/bridge_commands?select=id,requester_id", { idempotency_key: clave, command_type: "document.notify", payload: payload }, { "Prefer": "return=representation" }).then(function (r) {
+    if (r.status === 409) { log("Supabase rechaz\u00f3 la clave repetida (HTTP 409): idempotencia correcta.", "ok"); return; }
+    if (r.status !== 201) { log("No se pudo avisar (HTTP " + r.status + ")" + detalle(r.body), "err"); return; }
+    log("4. Aviso recibido. Esperando a AWS\u2026"); poll(r.body[0].id, payload, Date.now(), "");
+  }).catch(function () { log("Sin conexi\u00f3n con Supabase.", "err"); });
+}
+$("subir").onclick = function () {
+  var rec = $("r").value.trim(); if (!/^SC-OP-[0-9]{8}-[0-9A-F]{8}$/.test(rec)) { log("C\u00f3digo de operaci\u00f3n inv\u00e1lido.", "err"); return; }
+  var datos = crearPdf(crypto.randomUUID().slice(0, 8));
+  crypto.subtle.digest("SHA-256", datos).then(function (h) {
+    var sha = hex(h), ruta = uid + "/" + rec + "/" + crypto.randomUUID() + ".pdf";
+    ult = { rec: rec, ruta: ruta, sha: sha, tam: datos.length, clave: crypto.randomUUID() }; habilitar(true);
+    log("1. PDF ficticio generado: " + datos.length + " bytes, SHA-256 " + sha.slice(0, 16) + "\u2026");
+    log("2. Subiendo a Supabase Storage\u2026");
+    return api("POST", "/storage/v1/object/" + BUCKET + "/" + ruta, datos, { "Content-Type": "application/pdf", "x-upsert": "false" }, true).then(function (r) {
+      if (r.status !== 200 && r.status !== 201) { log("No se pudo subir (HTTP " + r.status + ")" + detalle(r.body), "err"); ult = null; habilitar(true); return; }
+      log("Archivo subido.", "ok"); avisar(ult.clave, { record_id: rec, storage_path: ruta, original_name: "ficticio.pdf", sha256: sha, size_bytes: datos.length });
+    });
+  }).catch(function () { log("Error local o sin conexi\u00f3n con Supabase.", "err"); });
+};
+function payloadUlt() { return { record_id: ult.rec, storage_path: ult.ruta, original_name: "ficticio.pdf", sha256: ult.sha, size_bytes: ult.tam }; }
+$("rep").onclick = function () { if (ult) { avisar(ult.clave, payloadUlt()); } };
+$("otra").onclick = function () { if (ult) { ult.clave = crypto.randomUUID(); avisar(ult.clave, payloadUlt()); } };
+function poll(id, p, t0, last) {
+  if (Date.now() - t0 > 90000) { log("Sin respuesta en 90 s: el proceso de AWS no est\u00e1 procesando.", "err"); return; }
+  api("GET", "/rest/v1/bridge_commands?id=eq." + encodeURIComponent(id) + "&select=status,attempts,result,error_code,error_message").then(function (r) {
+    var c = r.status === 200 && r.body && r.body[0];
+    if (c && c.status !== last) { log("Estado: " + c.status); last = c.status; }
+    if (c && c.status === "done") { var x = c.result || {}, igual = x.sha256 === p.sha256 && x.size_bytes === p.size_bytes;
+      log("5. AWS guard\u00f3 el documento " + (x.document_id || "?") + (x.replayed ? " (ya exist\u00eda: no se duplic\u00f3)" : "") + ". SHA-256 recalculado por AWS: " + (igual ? "COINCIDE" : "NO COINCIDE"), igual ? "ok" : "err"); return; }
+    if (c && (c.status === "rejected" || c.status === "failed")) { log("AWS rechaz\u00f3 el aviso: " + c.error_code + " \u2013 " + c.error_message, "err"); return; }
+    setTimeout(function () { poll(id, p, t0, last); }, 1500);
+  }).catch(function () { setTimeout(function () { poll(id, p, t0, last); }, 3000); });
+}
+$("out").onclick = function () { api("POST", "/auth/v1/logout?scope=local").then(function () { token = null; uid = null; ult = null; habilitar(false); log("Sesi\u00f3n cerrada."); }); };
+</script></body></html>
