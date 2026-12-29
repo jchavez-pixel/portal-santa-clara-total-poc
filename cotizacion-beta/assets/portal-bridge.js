@@ -1,7 +1,7 @@
 window.PORTAL_EXTERNO = true;
 /* Integracion del portal de referencia con el puente (Supabase -> AWS). Se carga DESPUES del script original.
  * Sustituye SOLO: acceso (Supabase Auth + system.ping) y guardado de cotizacion (quote.save).
- * No toca el motor financiero (recalculate, buildSchedule, ...). Token solo en memoria: nunca en localStorage.
+ * No cambia el motor financiero (buildSchedule, ...); solo antepone a recalculate() la validacion de las entradas (V5.3). Token solo en memoria: nunca en localStorage.
  * Requiere window.SUPERVISOR_CONFIG.SUPABASE_PUBLISHABLE_KEY (config.js, igual que los demas pilotos). */
 (function () {
   "use strict";
@@ -39,7 +39,7 @@ window.PORTAL_EXTERNO = true;
       if (g.status === 401) { throw new Error("sesion"); }
       var c = g.body && g.body[0];
       if (c && (c.status === "done" || c.status === "rejected" || c.status === "failed")) {
-        return { estado: c.status, resultado: c.result, codigo: c.error_code, mensaje: c.error_message };
+        return { estado: c.status, id: id, resultado: c.result, codigo: c.error_code, mensaje: c.error_message };
       }
     }
     return { estado: "pendiente" };       // AWS no respondio a tiempo: el comando sigue en cola
@@ -53,6 +53,10 @@ window.PORTAL_EXTERNO = true;
     else if (b.parentNode !== hogar) { hogar.insertBefore(b, siguiente); }
     return avisoOriginal.apply(this, arguments);
   };
+
+  // Confirmacion de lectura (retencion temporal): DESACTIVADA en V5.3.2. No se llama a bridge_ack_result ni se hace ninguna peticion por este motivo;
+  // los resultados de Supabase se dejan intactos (sin purgas ni borrados). Se reactivara solo cuando se decida la retencion.
+  function confirmarLectura() { /* sin peticiones */ }
 
   // ---- acceso real --------------------------------------------------------------------------------------------
   function prepararFormulario() {
@@ -143,9 +147,273 @@ window.PORTAL_EXTERNO = true;
   var OPCION = { borrador: "Borrador", enviada: "Enviada al Cliente" };
   function limpio(o) { Object.keys(o).forEach(function (k) { if (o[k] === "" || o[k] === null || o[k] === undefined) { delete o[k]; } }); return o; }
   var MOTOR_NAV = "js-5.2";            // version del motor del navegador (informativa; AWS recalcula con su propio motor)
+  var VERSION_PUENTE = "V5.3.2";
+  // ---- validacion preventiva (V5.3) ------------------------------------------------------------------------------------
+  // Mismos limites que el modelo de AWS (app/models/quotes.py, QuoteSave). Un formulario invalido NO genera ningun comando.
+  // Nada se convierte en silencio: vacio, no numerico, notacion cientifica o coma decimal se avisan y se rechazan.
+  var LIMITES = [
+    { id: "downPaymentPct", campo: "down_pct", etiqueta: "Cuota inicial (%)", min: 0, max: 100, entero: false },
+    { id: "residualPct", campo: "residual_pct", etiqueta: "Opción de compra (%)", min: 0, max: 100, entero: false },
+    { id: "teaInput", campo: "tea", etiqueta: "TEA (%)", min: 0, max: 200, entero: false },
+    { id: "termInput", campo: "term", etiqueta: "Plazo (meses)", min: 1, max: 600, entero: true }
+  ];
+  // Resto de campos numericos del formulario que viajan a AWS (params.*). TODOS son obligatorios: un campo vacio o invalido ya no se
+  // convierte en 0. El cero SI es un valor legitimo (sin seguro, sin GPS, sin comision...) pero hay que escribirlo. Limites = modelo AWS.
+  var EXTRA = [
+    { id: "amountInput", campo: "amount", etiqueta: "Valor de la operación", min: 0, max: 1e9, entero: false, positivo: true },
+    { id: "assetInsuranceRateInput", campo: "asset_insurance_rate", etiqueta: "Tasa de seguro (%)", min: 0, max: 250, entero: false },
+    { id: "insuranceEmissionPctInput", campo: "insurance_emission_pct", etiqueta: "Derecho de emisión del seguro (%)", min: 0, max: 15, entero: false },
+    { id: "gpsUnitCostInput", campo: "gps_unit_cost", etiqueta: "Costo GPS por unidad", min: 0, max: 1e6, entero: false },
+    { id: "graceTotalInput", campo: "grace_total", etiqueta: "Gracia total (cuotas)", min: 0, max: 60, entero: true },
+    { id: "gracePartialInput", campo: "grace_partial", etiqueta: "Gracia parcial (cuotas)", min: 0, max: 60, entero: true },
+    { id: "simAssetInsuranceInput", campo: "sim_asset_insurance", etiqueta: "Seguro (mes)", min: 0, max: 1e7, entero: false },
+    { id: "simGpsMonthlyInput", campo: "sim_gps_monthly", etiqueta: "GPS (mes)", min: 0, max: 1e7, entero: false },
+    { id: "structuringFeePctInput", campo: "structuring_fee_pct", etiqueta: "Comisión de estructuración (%)", min: 0, max: 100, entero: false },
+    { id: "monthlyFeeInput", campo: "monthly_fee", etiqueta: "Portes (mes)", min: 0, max: 1e6, entero: false }
+  ];
+  var TODOS = LIMITES.concat(EXTRA);
+  var MIN_CUOTA_INICIAL_COMERCIAL = 15;        // decision comercial: nunca menos de 15 %, aunque la politica vigente diga menos
+  function politicas() { return (typeof appConfig !== "undefined" && appConfig && appConfig.policies) || {}; }
+  function numPol(clave) { var m = Number(politicas()[clave]); return isFinite(m) && politicas()[clave] !== null && politicas()[clave] !== "" ? m : null; }
+  // Minimo efectivo = el MAYOR entre 15 % y la politica vigente (appConfig.policies.minDownPaymentPct).
+  function minCuotaInicial() {
+    var m = numPol("minDownPaymentPct");
+    return m !== null && m > MIN_CUOTA_INICIAL_COMERCIAL ? m : MIN_CUOTA_INICIAL_COMERCIAL;
+  }
+  function monedaActual() { return typeof state !== "undefined" && state && state.currency === "PEN" ? "PEN" : "USD"; }
+  function rangoTea() {
+    var mon = monedaActual(), lo = numPol("teaMin" + mon), hi = numPol("teaMax" + mon);
+    return lo !== null && hi !== null ? { min: lo, max: hi, mon: mon } : null;
+  }
+  function esLeasing() { return typeof state !== "undefined" && state && state.operationType === "leasing"; }
+  // Lee un campo numerico de forma ESTRICTA: devuelve {valor} o {error}. Nunca sustituye un dato invalido por 0.
+  function leerCampo(l) {
+    var el = $(l.id), t = el && el.value !== undefined && el.value !== null ? String(el.value).trim() : "";
+    var r = { id: l.id, campo: l.campo, etiqueta: l.etiqueta, valor: null, error: "" };
+    if (el && el.validity && el.validity.badInput) { r.error = "no es un número válido."; return r; }
+    if (t === "") { r.error = "está vacío; ingrese un número (si corresponde, escriba 0)."; return r; }
+    if (!/^-?\d+(\.\d+)?$/.test(t)) { r.error = "use solo dígitos y punto decimal (sin coma, signo + ni notación científica)."; return r; }
+    var x = Number(t);
+    if (!isFinite(x)) { r.error = "no es un número válido."; return r; }
+    if (l.entero && Math.floor(x) !== x) { r.error = "debe ser un número entero."; return r; }
+    if (x < l.min || x > l.max) { r.error = "debe estar entre " + l.min + " y " + l.max + "."; return r; }
+    if (l.positivo && !(x > 0)) { r.error = "debe ser mayor que cero."; return r; }
+    if (l.id === "downPaymentPct") {
+      if (x < minCuotaInicial()) { r.error = "no puede ser menor que el mínimo de " + minCuotaInicial() + " %."; return r; }
+      if (x >= 100) { r.error = "no puede ser 100 %: el capital a financiar sería cero."; return r; }
+    }
+    if (l.id === "teaInput") {
+      var rt = rangoTea();
+      if (rt && (x < rt.min || x > rt.max)) { r.error = "está fuera de la política " + rt.mon + ": debe estar entre " + rt.min + " % y " + rt.max + " %."; return r; }
+    }
+    if (l.id === "termInput") {
+      var a = numPol("minTermMonths"), b = numPol("maxTermMonths");
+      if (a !== null && b !== null && (x < a || x > b)) { r.error = "está fuera de la política: debe estar entre " + a + " y " + b + " meses."; return r; }
+    }
+    if (l.id === "residualPct" && esLeasing()) {
+      var mr = numPol("maxResidualPct");
+      if (mr !== null && x > mr) { r.error = "supera el máximo de la política (" + mr + " %)."; return r; }
+    }
+    r.valor = x; return r;
+  }
+  // Fleet y prepagos: sus editores aceptan en silencio vacio/invalido (-> 1 o 0). Aqui se rechaza el dato y se recuerda el rechazo
+  // hasta que se corrija ese mismo dato; mientras exista, el formulario es invalido y no se envia nada.
+  var rechazosLista = {};
+  function listaPara(tipo) { return tipo === "asset" ? ((typeof state !== "undefined" && state.assets) || []) : ((typeof state !== "undefined" && state.prepayments) || []); }
+  function errorFlota() {
+    var out = [];
+    var assets = listaPara("asset"), pre = listaPara("pre");
+    if (assets.length < 1) { out.push({ id: null, campo: "assets", etiqueta: "Flota:", error: "debe tener al menos una unidad." }); }
+    if (assets.length > 10) { out.push({ id: null, campo: "assets", etiqueta: "Flota:", error: "admite como máximo 10 líneas (hay " + assets.length + ")." }); }
+    if (pre.length > 12) { out.push({ id: null, campo: "prepayments", etiqueta: "Prepagos:", error: "admiten como máximo 12 (hay " + pre.length + ")." }); }
+    Object.keys(rechazosLista).forEach(function (k) {
+      var rz = rechazosLista[k];
+      var vive = listaPara(rz.tipo).some(function (x) { return x.id === rz.fila; });
+      if (!vive) { delete rechazosLista[k]; return; }
+      out.push({ id: null, campo: rz.campo, etiqueta: rz.etiqueta, error: rz.error });
+    });
+    return out;
+  }
+  // Totales informados (rep): AWS los recalcula y los usa solo para comparar, pero RECHAZA todo el cuerpo si salen de estos limites
+  // (QuoteReported: principal <= 1e10, cuota <= 1e9, TCEA <= 1000 %). Ocurre con entradas validas pero extremas (p. ej. comision 100 %).
+  var LIMITE_REP = { principal: 1e10, installment: 1e9, tcea: 1000 };
+  function errorResultado() {
+    var r = (typeof state !== "undefined" && state && state.lastSummary) || {};
+    var v = { principal: r.principal || 0, installment: r.regularInstallment || 0, tcea: r.tcea || 0 };
+    for (var k in LIMITE_REP) {
+      if (!isFinite(v[k]) || v[k] < 0 || v[k] > LIMITE_REP[k]) {
+        return "el resultado calculado (" + (k === "tcea" ? "TCEA" : k === "installment" ? "cuota" : "capital") + ") queda fuera de lo que admite el servidor; revise comisiones, portes, seguros e importes.";
+      }
+    }
+    return "";
+  }
+  // Devuelve { valores: {down_pct, residual_pct, tea, term, amount, ...}, errores: [...] }.
+  // En credito la opcion de compra no se usa (ni el portal ni AWS la calculan): si esta mal, se envia 0 y no se bloquea.
+  function leerEntradas() {
+    var valores = {}, errores = [];
+    TODOS.forEach(function (l) {
+      var r = leerCampo(l);
+      if (r.error && l.id === "residualPct" && !esLeasing()) { r = { id: l.id, campo: l.campo, etiqueta: l.etiqueta, valor: 0, error: "" }; }
+      if (r.error) { errores.push(r); } else { valores[l.campo] = r.valor; }
+    });
+    var gmax = numPol("maxGraceInstallments");     // politica: gracia total + parcial
+    if (gmax !== null && valores.grace_total !== undefined && valores.grace_partial !== undefined && valores.grace_total + valores.grace_partial > gmax) {
+      [["graceTotalInput", "grace_total", "Gracia total (cuotas)"], ["gracePartialInput", "grace_partial", "Gracia parcial (cuotas)"]].forEach(function (g) {
+        errores.push({ id: g[0], campo: g[1], etiqueta: g[2], valor: null, error: "la suma de cuotas de gracia supera el máximo de la política (" + gmax + ")." });
+      });
+    }
+    if (valores.amount !== undefined && valores.down_pct !== undefined && !(valores.amount - valores.amount * (valores.down_pct / 100) > 0) &&
+        !errores.some(function (e) { return e.id === "downPaymentPct"; })) {
+      errores.push({ id: "downPaymentPct", campo: "down_pct", etiqueta: "Cuota inicial (%)", valor: null, error: "deja el capital a financiar en cero o negativo." });
+    }
+    errorFlota().forEach(function (e) { errores.push(e); });
+    return { valores: valores, errores: errores };
+  }
+  function validarEntradas() { return leerEntradas().errores; }
+  // Marca (o limpia) los campos y su mensaje junto al campo. Se hace con propiedades CSSOM: compatible con la CSP (style-src 'self').
+  function marcarCampos(errores) {
+    var mal = {};
+    errores.forEach(function (e) { if (e.id) { mal[e.id] = e; } });
+    TODOS.forEach(function (l) {
+      try {
+        var el = $(l.id); if (!el) { return; }
+        var mid = "pbErr_" + l.id, msg = document.getElementById(mid), e = mal[l.id];
+        if (e) {
+          el.style.outline = "2px solid #dc2626"; el.style.outlineOffset = "1px"; el.setAttribute("aria-invalid", "true");
+          if (!msg && el.parentNode && document.createElement) {
+            msg = document.createElement("p"); msg.id = mid; msg.setAttribute("role", "alert");
+            msg.className = "text-[10px] text-red-700 mt-0.5 font-semibold"; el.parentNode.appendChild(msg);
+          }
+          if (msg) { msg.textContent = l.etiqueta + " " + e.error; }
+        } else {
+          el.style.outline = ""; el.style.outlineOffset = ""; el.removeAttribute("aria-invalid");
+          if (msg && msg.parentNode) { msg.parentNode.removeChild(msg); }
+        }
+      } catch (x) { /* la marca visual nunca debe impedir validar */ }
+    });
+  }
+  function fijarLimitesHtml() {
+    try { var h = document.getElementById("downPaymentLimitHint"); if (h) { h.textContent = "Mínimo comercial: " + minCuotaInicial() + " %"; } } catch (x) { /* nada */ }
+    TODOS.forEach(function (l) {
+      try {
+        var el = $(l.id); if (!el || !el.setAttribute) { return; }
+        if (l.positivo) { el.removeAttribute("min"); } else { el.setAttribute("min", String(l.id === "downPaymentPct" ? Math.max(l.min, minCuotaInicial()) : l.min)); }
+        el.setAttribute("max", String(l.id === "downPaymentPct" ? 99.99 : l.max));
+      } catch (x) { /* nada */ }
+    });
+  }
+  // Resultados NO vigentes: mientras haya datos invalidos se muestran guiones, para que la pantalla nunca contradiga lo que se enviaria.
+  var RESULTADOS = ["kpiRegularInstallment", "kpiRegularNoIgv", "kpiTotalInterest", "kpiInterestSavings", "kpiChargesAndIgv", "kpiIgvBreakdown",
+                    "kpiTotalPaid", "kpiEffectiveTermTcea", "downPaymentAmtText", "residualAmtText", "netFinancedText"];
+  var blanqueado = false;
+  function blanquearResultados() {
+    blanqueado = true;
+    RESULTADOS.forEach(function (id) { try { var el = $(id); if (el) { el.textContent = "—"; } } catch (x) { /* nada */ } });
+    try { var tb = $("scheduleTableBody"); if (tb) { tb.innerHTML = ""; } var pie = $("scheduleTableFoot"); if (pie) { pie.innerHTML = ""; } } catch (x) { /* nada */ }
+  }
+  // Editores de flota y prepagos: el dato invalido NO se aplica (el original lo convertia en 1 o en 0) y queda un rechazo visible.
+  function estricto(val, min, max, entero) {
+    var t = String(val === undefined || val === null ? "" : val).trim();
+    if (t === "" || !/^-?\d+(\.\d+)?$/.test(t)) { return null; }
+    var x = Number(t); if (!isFinite(x) || x < min || x > max || (entero && Math.floor(x) !== x)) { return null; }
+    return x;
+  }
+  function envolverEditor(nombre, tipo, reglas) {
+    var orig = window[nombre]; if (typeof orig !== "function") { return; }
+    window[nombre] = function (id, campo, valor) {
+      var rg = reglas[campo], clave = tipo + ":" + id + ":" + campo, el = this && this.tagName ? this : null;
+      if (!rg) { delete rechazosLista[clave]; return orig.apply(this, arguments); }
+      var ok = estricto(valor, rg.min, rg.max, rg.entero) !== null && (!rg.positivo || Number(valor) > 0);
+      if (ok) { delete rechazosLista[clave]; return orig.apply(this, arguments); }
+      var fila = listaPara(tipo).findIndex(function (x) { return x.id === id; }) + 1;
+      var detalle = String(valor).trim() === "" ? "está vacío; ingrese un número." : "debe ser " + (rg.entero ? "un número entero" : "un número") + " entre " + rg.min + " y " + rg.max + (rg.positivo ? " (mayor que cero)" : "") + ".";
+      rechazosLista[clave] = { tipo: tipo, fila: id, campo: campo, etiqueta: rg.etiqueta + " (línea " + fila + "):", error: detalle };
+      if (el) { try { el.style.outline = "2px solid #dc2626"; el.style.outlineOffset = "1px"; el.setAttribute("aria-invalid", "true"); } catch (x) { /* nada */ } }
+      showToast("No se aplicó: " + rg.etiqueta + " (línea " + fila + ") " + detalle, "warning");
+      blanquearResultados();
+    };
+  }
+  envolverEditor("updateAsset", "asset", { qty: { etiqueta: "Cantidad", min: 1, max: 500, entero: true }, unitPrice: { etiqueta: "Precio unitario", min: 0, max: 1e8, entero: false } });
+  envolverEditor("updatePrepayment", "pre", { period: { etiqueta: "Cuota del prepago", min: 1, max: 600, entero: true }, amount: { etiqueta: "Monto del prepago", min: 0, max: 1e9, entero: false, positivo: true } });
+  var hintsOriginal = window.updatePolicyHints;
+  if (typeof hintsOriginal === "function") { window.updatePolicyHints = function () { var r = hintsOriginal.apply(this, arguments); fijarLimitesHtml(); return r; }; }
+  var recalcOriginal = window.recalculate;
+  if (typeof recalcOriginal === "function") {
+    window.recalculate = function () {
+      fijarLimitesHtml();
+      var inv = validarEntradas(); marcarCampos(inv);
+      if (inv.length) { blanquearResultados(); return; }
+      blanqueado = false;
+      return recalcOriginal.apply(this, arguments);
+    };
+  }
+  // Seguro, derecho de emision y GPS por unidad llaman solo a recalculateAssetsAndSync(), que los lee con `|| 0` y ademas SOBRESCRIBE el valor de la
+  // operacion y el seguro/GPS mensuales: un dato invalido ya no se convierte en 0 ni en montos derivados falsos; se marca y no se calcula.
+  var PROPIOS_FLOTA = { assetInsuranceRateInput: 1, insuranceEmissionPctInput: 1, gpsUnitCostInput: 1 };
+  var recalcFlotaOriginal = window.recalculateAssetsAndSync;
+  if (typeof recalcFlotaOriginal === "function") {
+    window.recalculateAssetsAndSync = function () {
+      fijarLimitesHtml();
+      var propios = validarEntradas().filter(function (e) { return e.id && PROPIOS_FLOTA[e.id]; });
+      if (propios.length) { marcarCampos(validarEntradas()); blanquearResultados(); return; }
+      var r = recalcFlotaOriginal.apply(this, arguments);
+      var inv = validarEntradas(); marcarCampos(inv);
+      if (inv.length) { blanquearResultados(); } else if (blanqueado) { window.recalculate(); }
+      return r;
+    };
+  }
+  // Coma decimal: en algunos navegadores se pierde (20,5 pasa a 205). No se admite: se avisa y no se escribe nada.
+  function avisoComa() { showToast("Use punto (.) como separador decimal. La coma no se admite.", "warning"); }
+  document.addEventListener("keydown", function (ev) {
+    var t = ev.target;
+    if (t && t.tagName === "INPUT" && t.type === "number" && ev.key === ",") { ev.preventDefault(); avisoComa(); }
+  }, true);
+  document.addEventListener("paste", function (ev) {
+    var t = ev.target, txt = ev.clipboardData && ev.clipboardData.getData ? ev.clipboardData.getData("text") : "";
+    if (t && t.tagName === "INPUT" && t.type === "number" && txt.indexOf(",") >= 0) { ev.preventDefault(); avisoComa(); }
+  }, true);
+  // ---- traduccion de errores tecnicos de AWS a mensajes comprensibles ---------------------------------------------------
+  var ETIQUETA_CAMPO = { down_pct: "Cuota inicial (%)", residual_pct: "Opción de compra (%)", tea: "TEA (%)", term: "Plazo (meses)", code: "N° de cotización",
+    date: "Fecha de la cotización", client: "Datos del cliente", assets: "Flota", params: "Parámetros de la operación", branch: "Sucursal",
+    commercial_status: "Estado comercial", operation_type: "Tipo de operación", currency: "Moneda", policy_version: "Versión de políticas",
+    motor: "Versión del motor", rep: "Totales informados", base_version: "Versión base", campo_no_permitido: "un dato no permitido" };
+  var ETIQUETA_INCUMPLE = {
+    tea: "la TEA está fuera del rango de la política vigente.",
+    cuota_inicial: "la cuota inicial es menor que el mínimo comercial.",
+    plazo: "el plazo está fuera de la política vigente.",
+    gracia: "las cuotas de gracia superan el máximo permitido.",
+    residual: "la opción de compra supera el máximo de la política.",
+    calculo_no_viable: "con estos datos no es posible calcular la cotización; revise los importes.",
+    capital_cero: "el capital a financiar es cero; revise el valor de la flota y la cuota inicial.",
+    base_version_sin_cotizacion: "se pidió editar una cotización que no existe.",
+    date: "la fecha de la cotización no es válida.", start_date: "la fecha de inicio no es válida.", first_due_date: "la primera fecha de vencimiento debe ser posterior a la de inicio."
+  };
+  function traducirError(texto) {
+    var t = String(texto || "").trim(), m;
+    if ((m = /Payload invalido en:\s*([A-Za-z_,]+)/.exec(t))) {
+      var campos = m[1].split(",").map(function (c) { return ETIQUETA_CAMPO[c] || "un dato no permitido"; });
+      return "Hay datos fuera de los valores permitidos en: " + campos.join(", ") + ". Corríjalos y vuelva a guardar.";
+    }
+    if (/^payload_invalid/.test(t)) { return "Los datos enviados no tienen el formato esperado; revise el formulario y vuelva a guardar."; }
+    if ((m = /incumple:\s*([A-Za-z_,]+)/.exec(t))) {
+      var r = m[1].split(",").map(function (c) {
+        if (c === "cuota_inicial") { return "la cuota inicial es menor que el mínimo comercial de " + minCuotaInicial() + " %."; }
+        return ETIQUETA_INCUMPLE[c] || ("incumple la política (" + c + ").");
+      });
+      return "La política comercial no se cumple: " + r.join(" ");
+    }
+    if (/El numero de cotizacion ya existe/.test(t)) { return "El número de cotización ya existe; use otro código."; }
+    if (/ya esta en evaluacion/.test(t)) { return "La cotización ya está en evaluación por TOTAL y no admite cambios."; }
+    if ((m = /version_desactualizada:.*version (\d+)/.exec(t))) { return "La cotización cambió en AWS (ahora va por la versión " + m[1] + "). Ábrala de nuevo antes de editarla."; }
+    if (/politicas_desactualizadas/.test(t)) { return "Las políticas vigentes cambiaron; recargue la página y vuelva a calcular."; }
+    return t;
+  }
   // Payload COMPACTO: solo ENTRADAS. Flota y prepagos viajan como arreglos; los campos vacios no se envian; nada se trunca.
   function payloadCotizacion(q) {
-    var v = function (id) { return $(id).value; }, n = function (id) { return parseFloat(v(id)) || 0; };
+    var v = function (id) { return $(id).value; };
+    var L = leerEntradas(), X = L.valores;           // lectura estricta: si algo es invalido no se arma ningun cuerpo
+    if (L.errores.length) { throw new Error("entradas_invalidas"); }
+    if (errorResultado()) { throw new Error("resultado_fuera_de_rango"); }
     var s = state.lastSummary || {};
     return {
       code: q.code, date: q.date, commercial_status: ESTADO[q.commercialStatus] || "borrador",
@@ -154,21 +422,22 @@ window.PORTAL_EXTERNO = true;
       operation_type: q.operationType, currency: q.currency,
       assets: state.assets.map(function (a) { return [a.model, a.bodyType || "", a.spec || "", parseInt(a.qty, 10) || 1, parseFloat(a.unitPrice) || 0]; }),
       params: limpio({
-        asset_price_mode: v("assetPriceModeSelect"), asset_insurance_rate: n("assetInsuranceRateInput"),
-        insurance_emission_pct: n("insuranceEmissionPctInput"), gps_billing_type: v("gpsBillingTypeSelect"), gps_unit_cost: n("gpsUnitCostInput"),
-        gps_coverage: v("gpsCoverageSelect"), amount: n("amountInput"), periodicity: v("periodicitySelect"), day_base: v("dayBaseSelect"),
-        start_date: v("startDateInput"), first_due_date: v("firstDueDateInput"), grace_total: parseInt(v("graceTotalInput"), 10) || 0,
-        grace_partial: parseInt(v("gracePartialInput"), 10) || 0, grace_order: v("graceOrderSelect"), sim_asset_insurance: n("simAssetInsuranceInput"),
-        sim_gps_monthly: n("simGpsMonthlyInput"), structuring_fee_pct: n("structuringFeePctInput"), monthly_fee: n("monthlyFeeInput"),
+        asset_price_mode: v("assetPriceModeSelect"), asset_insurance_rate: X.asset_insurance_rate,
+        insurance_emission_pct: X.insurance_emission_pct, gps_billing_type: v("gpsBillingTypeSelect"), gps_unit_cost: X.gps_unit_cost,
+        gps_coverage: v("gpsCoverageSelect"), amount: X.amount, periodicity: v("periodicitySelect"), day_base: v("dayBaseSelect"),
+        start_date: v("startDateInput"), first_due_date: v("firstDueDateInput"), grace_total: X.grace_total,
+        grace_partial: X.grace_partial, grace_order: v("graceOrderSelect"), sim_asset_insurance: X.sim_asset_insurance,
+        sim_gps_monthly: X.sim_gps_monthly, structuring_fee_pct: X.structuring_fee_pct, monthly_fee: X.monthly_fee,
         prepayments: state.prepayments.map(function (p) { return [parseInt(p.period, 10) || 1, parseFloat(p.amount) || 0, p.mode === "reduce_term" ? "t" : "c"]; })
       }),
-      down_pct: q.downPct, residual_pct: q.resPct, tea: q.tea, term: q.term,
+      down_pct: X.down_pct, residual_pct: X.residual_pct, tea: X.tea, term: X.term,
       policy_version: appConfig.version, motor: MOTOR_NAV,
       base_version: (edicion && edicion.code === q.code && edicion.editable) ? edicion.version : undefined,      // al editar una cotizacion de AWS: sobre que version se edito
       rep: { principal: s.principal || 0, installment: s.regularInstallment || 0, tcea: s.tcea || 0 }   // informativo: AWS NO lo usa
     };
   }
-  if (window.__PRUEBA_PORTAL__) { window.__payloadCotizacion = payloadCotizacion; }   // solo para pruebas automaticas
+  if (window.__PRUEBA_PORTAL__) { window.__payloadCotizacion = payloadCotizacion; window.__limites = LIMITES; window.__validarEntradas = validarEntradas; window.__traducirError = traducirError; window.__minCuotaInicial = minCuotaInicial; window.__extra = EXTRA; window.__errorResultado = errorResultado; window.__limiteRep = LIMITE_REP; window.__leerEntradas = leerEntradas; }   // solo para pruebas automaticas
+  window.PORTAL_BRIDGE_VERSION = VERSION_PUENTE;
   // ---- envios: estados, reintentos con la MISMA clave de idempotencia, recuperacion e historial ------------------------
   // Todo en MEMORIA de la pestana. Nada se guarda en el navegador: lo pendiente se recupera de la cola del propio usuario (RLS) al volver a entrar.
   var edicion = null;     // {code, version, editable} cuando el formulario viene de una cotizacion guardada en AWS
@@ -199,7 +468,7 @@ window.PORTAL_EXTERNO = true;
     var nuevo = ESTADO_UI[fila.status] || "pendiente", antes = e.estado;
     e.id = fila.id || e.id; e.estado = nuevo;
     if (nuevo === "guardada") { if (edicion && edicion.code === e.code && fila.result && fila.result.version) { edicion.version = fila.result.version; } e.resultado = fila.result || e.resultado; e.cuerpo = null; e.error = ""; e.cargasAlGuardar = hist.cargas; if (e.resultado && e.resultado.code) { e.code = e.resultado.code; } }
-    if (nuevo === "rechazada") { e.error = ((fila.error_code || "") + " " + (fila.error_message || "")).trim() || "rechazada"; e.cuerpo = null; }
+    if (nuevo === "rechazada") { var crudo = ((fila.error_code || "") + " " + (fila.error_message || "")).trim(); e.tecnico = crudo; e.error = crudo ? traducirError(crudo) : "rechazada"; e.cuerpo = null; }
     if (e.estado !== antes) { avisarCambio(e, antes); return true; }
     return false;
   }
@@ -265,7 +534,12 @@ window.PORTAL_EXTERNO = true;
       // resultado ya expirado en Supabase (retencion temporal): AWS conserva el original
       if (r.estado === "done" && (!r.resultado || r.resultado.purgado)) { hist.aviso = "El resultado ya expiró en el servidor; pulse «Actualizar»."; }
       else if (r.estado === "done") {
-        var x = r.resultado; hist.items = reiniciar ? x.items : hist.items.concat(x.items); hist.total = x.total; hist.next = x.next; hist.cargado = true; hist.aviso = ""; if (reiniciar) { hist.cargas++; }
+        var x = r.resultado;
+        if (!Array.isArray(x.items) || typeof x.total !== "number") { hist.aviso = "AWS devolvió una respuesta incompleta; pulse «Actualizar»."; }
+        else {
+          hist.items = reiniciar ? x.items : hist.items.concat(x.items); hist.total = x.total; hist.next = x.next; hist.cargado = true; hist.aviso = ""; if (reiniciar) { hist.cargas++; }
+          confirmarLectura([r.id]);          // ya verificado y guardado en memoria: Supabase puede olvidar este resultado
+        }
       } else if (r.estado === "pendiente") { hist.aviso = "AWS aún no responde; pulse «Actualizar» más tarde."; }
       else { hist.aviso = "No se pudo cargar el historial (" + (r.codigo || r.estado) + ")."; }
     } catch (err) { if (silencio(err)) { return; } hist.aviso = err.message === "sesion" ? "Sesión caducada." : (/^envio_/.test(err.message) ? "El servidor aún no admite la consulta de historial (" + err.message.slice(6) + ")." : "Sin conexión con el puente."); }
@@ -333,21 +607,24 @@ window.PORTAL_EXTERNO = true;
   // ---- reabrir y editar una cotizacion guardada (quote.get) ------------------------------------------------------------
   var abriendo = false;
   async function leerGuardada(code) {
-    var partes = [], meta = null, i = 0;
+    var partes = [], ids = [], meta = null, i = 0, verificado = false;
     do {
       var r = await comando("quote.get", { code: code, part: i }, null, 40000);
       if (r.estado === "pendiente") { throw new Error("pendiente"); }
       if (r.estado !== "done") { throw new Error("rechazo:" + (r.mensaje || r.codigo || r.estado)); }
       if (!r.resultado || r.resultado.purgado) { throw new Error("expirado"); }
-      meta = r.resultado; partes.push(meta.data); i++;
+      meta = r.resultado; partes.push(meta.data); ids.push(r.id); i++;
     } while (i < meta.parts);
     var bin = atob(partes.join("")), bytes = new Uint8Array(bin.length);
     for (var j = 0; j < bin.length; j++) { bytes[j] = bin.charCodeAt(j); }
     if (window.crypto && crypto.subtle) {                // integridad: lo ensamblado debe coincidir con lo que AWS leyo
       var h = Array.prototype.map.call(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
       if (h !== meta.sha) { throw new Error("cambio"); }
+      verificado = true;
     }
-    return { doc: JSON.parse(new TextDecoder("utf-8").decode(bytes)), meta: meta };
+    var doc = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+    if (verificado) { confirmarLectura(ids); }        // solo si la integridad (SHA-256) se comprobo; si no, el resultado caduca solo
+    return { doc: doc, meta: meta };
   }
   function poner(id, v) { var x = $(id); if (x && v !== undefined && v !== null) { x.value = v; } }
   function cargarEnFormulario(doc, meta) {
@@ -400,7 +677,15 @@ window.PORTAL_EXTERNO = true;
   window.saveAndSyncQuote = async function () {
     if (!sesion) { return guardarOriginal.apply(this, arguments); }
     if (sesion.role !== "worker") { showToast("Las cotizaciones las registra el asesor de Santa Clara; TOTAL las evalúa.", "info"); return; }
+    var inv = validarEntradas(); marcarCampos(inv);
+    if (inv.length) {      // formulario invalido: no se calcula, no se guarda y NO se envia ningun comando
+      showToast("No se envió: " + inv[0].etiqueta + " " + inv[0].error + (inv.length > 1 ? " (+" + (inv.length - 1) + " campo(s) más)" : ""), "warning");
+      try { $(inv[0].id).focus(); } catch (x) { /* nada */ }
+      return;
+    }
     recalculate();
+    var fr = errorResultado();
+    if (fr) { showToast("No se envió: " + fr, "warning"); return; }       // AWS rechazaria todo el cuerpo: no se crea ningun comando
     var obj = collectQuote();
     if (validateQuoteForSave(obj).length) { return guardarOriginal.apply(this, arguments); }   // mismos avisos de siempre
     var cuerpo = payloadCotizacion(obj), sinBase = JSON.parse(JSON.stringify(cuerpo)); delete sinBase.base_version; var huella = JSON.stringify(sinBase);
